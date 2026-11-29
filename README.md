@@ -35,7 +35,7 @@ docker compose up -d --build
 
 Neo4j and MongoDB come up **filled with the real scraped dataset** (no mocks): the one-shot `mongo-init`
 service creates the collections and validators, then `seed` loads `DataPipeline/data/canonical` into both
-stores (913 nodes / 10,178 relationships in Neo4j; 5 programs, 135 courses, 173 professors, 600 students in
+stores (913 nodes / 9,300 relationships in Neo4j; 5 programs, 135 courses, 173 professors, 600 students in
 MongoDB). It upserts by id, so it runs safely on every `up`. After the dataset changes:
 `docker compose up -d --build seed`. Details: [`DataPipeline/loaders/README.md`](DataPipeline/loaders/README.md).
 
