@@ -25,7 +25,7 @@ dal/mongo     MongoDatabaseService     (driver code)       ── extends Databa
 | `dal/.../mongo/MongoProfessorRepository.java` | DAL | `ProfessorRepository : IProfessorRepository` in the Infrastructure project | Builds the Mongo query as JSON, sends it through `MongoService`, maps the `Map` result to `Professor` |
 | `application/.../professor/ProfessorService.java` | Application | `ProfessorService` in the Application/BLL project | Use cases and rules (here: trim and cap the search text) |
 | `api/.../controllers/ProfessorController.java` | API | `[ApiController] ProfessorsController` | HTTP mapping, 404 for a missing id, OpenAPI docs |
-| `FrontEnd/src/pages/ProfessorsPage.tsx` | UI | | Calls the API with `apiGet`, renders the table and the detail card |
+| `FrontEnd/src/pages/ProfessorsPage.tsx` | UI | A Razor page / view | Loads data with `useApi`, renders `DataTable` + `DetailsPanel` from the UI kit |
 
 ## How the pieces are wired (dependency injection)
 
@@ -49,6 +49,22 @@ dal/mongo     MongoDatabaseService     (driver code)       ── extends Databa
 User input is put into the JSON with `quote(...)` (a JSON string literal) and `Pattern.quote(...)` for regexes,
 never pasted raw, so a search text cannot change the query.
 
+## Frontend: theme and UI kit
+
+The look comes from one place, so new pages match without extra CSS:
+
+- `FrontEnd/src/index.css`: design tokens (azure `brand-*` scale, `canvas`/`surface`/`line`/`muted`, one color per DB).
+  Tailwind turns them into classes like `bg-brand-600` or `text-muted`. Think of it as a shared `ResourceDictionary`.
+- `FrontEnd/src/ui/`: shared components. `Button`, `SearchInput`/`Input`, `Badge`/`DbBadge`, `Tabs`, `Card`/`StatCard`,
+  `DataTable`, `DetailsPanel`/`Section`, `Modal`, `Alert`/`EmptyState`, `PageHeader`. Import them from `'../ui'`.
+- `FrontEnd/src/hooks/useApi.ts`: `useApi(path)` loads data (pass `null` to skip) and `useDebounced(value)` for search boxes.
+  Every call goes through `apiGet`, so the query inspector shows the raw query, the DB and the timing automatically.
+- The **UI kit** page in the app (sidebar, System group) shows every component with sample data.
+  The same components are on the "Design system" page in Figma.
+
+A new list page is: `PageHeader` with a `DbBadge`, a `SearchInput`, a `DataTable` with a `columns` array, and a
+`DetailsPanel` for the selected row. Copy `ProfessorsPage.tsx`.
+
 ## Tests
 
 - `MongoProfessorRepositoryTest`: `MongoService` mocked with Mockito (like Moq): checks the mapping and that
@@ -61,6 +77,6 @@ never pasted raw, so a search text cannot change the query.
 2. Implementation in `dal/<store>/`, using `Neo4jService` / `MongoService` / `ElasticService`.
 3. Service in `application/<feature>/` (inject the interface).
 4. Controller in `api/controllers/` returning `ApiResponse.ok(...)`; throw `NotFoundException` for 404.
-5. Types in `FrontEnd/src/api/types.ts`, a page in `FrontEnd/src/pages/`, an entry in `pages` in `App.tsx`.
+5. Types in `FrontEnd/src/api/types.ts`, a page in `FrontEnd/src/pages/` built from `src/ui` components, an entry in `pages` in `App.tsx`.
 6. A unit test with the DB service mocked.
 7. Rebuild: `docker compose up -d --build api web` (in `DataBase-infrastructure/`).
