@@ -46,8 +46,43 @@ export function Section({ title, children }: { title: string; children: ReactNod
   )
 }
 
-/** Centered dialog with a dimmed backdrop. Closes on Escape and backdrop click. */
-export function Modal({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {
+/** Label/value rows, e.g. "Position: Full Professor". */
+export function InfoGrid({ items }: { items: Array<[label: string, value: ReactNode]> }) {
+  return (
+    <dl className="grid grid-cols-[140px_1fr] gap-x-4 gap-y-2">
+      {items.map(([label, value]) => (
+        <div key={label} className="contents">
+          <dt className="text-muted">{label}</dt>
+          <dd className="min-w-0 break-words">{value ?? '-'}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+/**
+ * Centered dialog with a dimmed backdrop. Closes on Escape, the × button and a backdrop click.
+ * The body scrolls when it is taller than the window. Use size="lg" for entity details.
+ */
+export function Modal({
+  open,
+  title,
+  subtitle,
+  badge,
+  size = 'md',
+  footer,
+  onClose,
+  children,
+}: {
+  open: boolean
+  title: ReactNode
+  subtitle?: ReactNode
+  badge?: ReactNode
+  size?: 'md' | 'lg'
+  footer?: ReactNode
+  onClose: () => void
+  children: ReactNode
+}) {
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
@@ -61,17 +96,24 @@ export function Modal({ open, title, onClose, children }: { open: boolean; title
       <div
         role="dialog"
         aria-modal
-        aria-label={title}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg rounded-card bg-surface shadow-pop"
+        className={cx(
+          'flex max-h-[85vh] w-full flex-col rounded-card bg-surface shadow-pop',
+          size === 'lg' ? 'max-w-2xl' : 'max-w-lg',
+        )}
       >
-        <div className="flex items-center border-b border-line px-5 py-3">
-          <h2 className="font-semibold">{title}</h2>
-          <button aria-label="Close" onClick={onClose} className="ml-auto text-lg leading-none text-muted hover:text-ink">
+        <div className="flex items-start gap-3 border-b border-line px-6 py-4">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-lg font-semibold">{title}</h2>
+            {subtitle && <p className="text-sm text-muted">{subtitle}</p>}
+          </div>
+          {badge}
+          <button aria-label="Close" onClick={onClose} className="text-xl leading-none text-muted hover:text-ink">
             ×
           </button>
         </div>
-        <div className="p-5 text-sm">{children}</div>
+        <div className="space-y-5 overflow-y-auto px-6 py-5 text-sm">{children}</div>
+        {footer && <div className="flex justify-end gap-2 border-t border-line px-6 py-3">{footer}</div>}
       </div>
     </div>
   )

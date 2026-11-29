@@ -62,8 +62,30 @@ The look comes from one place, so new pages match without extra CSS:
 - The **UI kit** page in the app (sidebar, System group) shows every component with sample data.
   The same components are on the "Design system" page in Figma.
 
-A new list page is: `PageHeader` with a `DbBadge`, a `SearchInput`, a `DataTable` with a `columns` array, and a
-`DetailsPanel` for the selected row. Copy `ProfessorsPage.tsx`.
+A new list page is: `PageHeader` with a `DbBadge`, a `SearchInput`, a full-width `DataTable` with a `columns` array and a
+`Pagination` footer, and a `Modal` with the details of the clicked row. Copy `ProfessorsPage.tsx`.
+
+## Paging
+
+List endpoints return one page, not everything:
+
+- `domain/common/PageRequest` (page is 1-based, defaults page 1 / size 20, max 100, `size=0` = all rows, bad values are clamped) and
+  `domain/common/Page<T>` (`items`, `page`, `size`, `total`, `totalPages`). Same idea as a `PagedResult<T>` in .NET.
+- Controller: `@RequestParam(defaultValue = ...) int page, int size` -> `new PageRequest(page, size)`.
+- Mongo: one `aggregate` with `$match`, `$sort`, then `$facet` with `items: [$skip, $limit]` and `total: [$count]`,
+  so the page and the total come back in one query (see `MongoProfessorRepository.search`).
+  For Neo4j use `SKIP $offset LIMIT $size` plus a `count(*)` query.
+- Frontend: `Page<T>` in `api/types.ts`, `<Pagination />` in the `DataTable` footer. The rows-per-page choice
+  (10/20/50/100/All, default 20) is remembered per page with `usePersistentState`.
+
+## Sorting
+
+- `domain/common/SortRequest` from `?sort=name&order=asc|desc`. The repository allow-lists the fields it knows and
+  maps them to real columns (unknown fields fall back to the default), so user input never lands in a query.
+- Mongo: `$addFields` computes lower-cased sort keys (and counts such as `_courseCount`), then `$sort` on them
+  with `_id` as the last tie-breaker so pages never overlap (see `MongoProfessorRepository.sortStage`).
+- Frontend: give a `Column` a `sortKey` and pass `sort` / `onSortChange` to `DataTable`; the header becomes a toggle.
+  Sorting is server-side, so it is correct across pages.
 
 ## Tests
 

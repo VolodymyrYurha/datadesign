@@ -62,6 +62,20 @@ body,
   height: 100%;
 }
 
+/*
+ * The app is a fixed shell: the window itself never scrolls or "rubber-bands" (macOS overscroll bounce).
+ * Only the panels inside (table body, inspector, modal) scroll, and their bounce doesn't pass to the page.
+ */
+html,
+body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+* {
+  overscroll-behavior: contain;
+}
+
 body {
   background: var(--color-canvas);
   color: var(--color-ink);

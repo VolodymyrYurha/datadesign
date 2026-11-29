@@ -2,29 +2,39 @@ import { useState } from 'react'
 import type { ApiCall } from '../api/client'
 import type { QuerySpan } from '../api/types'
 import { useInspector } from '../inspector/InspectorContext'
-import { Badge, Button, DbBadge, EmptyState, cx } from '../ui'
+import { Badge, Button, DbBadge, EmptyState, IconButton, Icons, cx } from '../ui'
 
 /**
- * Right-hand panel: every API call with the raw DB queries behind it, which DB ran them,
+ * Right-hand foldable panel: every API call with the raw DB queries behind it, which DB ran them,
  * how long they took and how many rows came back. Newest call on top, expanded.
+ * Folded, it is a 48px rail with the call count, so the page gets the width.
  */
-export function QueryInspector({ onCollapse }: { onCollapse?: () => void }) {
+export function QueryInspector({ folded, onToggle }: { folded: boolean; onToggle: () => void }) {
   const { calls, clear } = useInspector()
 
+  if (folded) {
+    return (
+      <aside className="flex h-full flex-col items-center gap-3 border-l border-line bg-surface py-3">
+        <IconButton icon="foldLeft" label="Open query inspector" onClick={onToggle} className="text-brand-700" />
+        <button onClick={onToggle} title="Open query inspector" className="flex flex-col items-center gap-3 text-brand-700">
+          <Icons.inspector />
+          <Badge tone="brand">{calls.length}</Badge>
+          <span className="text-xs font-semibold text-muted [writing-mode:vertical-rl]">Query inspector</span>
+        </button>
+      </aside>
+    )
+  }
+
   return (
-    <aside className="flex h-full flex-col border-l border-line bg-surface">
+    <aside className="flex h-full min-w-0 flex-col border-l border-line bg-surface">
       <div className="flex items-center gap-2 border-b border-line px-4 py-3">
         <h2 className="text-sm font-semibold">Query inspector</h2>
         <Badge tone="brand">{calls.length}</Badge>
-        <div className="ml-auto flex gap-1">
+        <div className="ml-auto flex items-center gap-1">
           <Button variant="ghost" size="sm" onClick={clear} disabled={calls.length === 0}>
             Clear
           </Button>
-          {onCollapse && (
-            <Button variant="ghost" size="sm" onClick={onCollapse} aria-label="Hide inspector">
-              »
-            </Button>
-          )}
+          <IconButton icon="foldRight" label="Fold query inspector" onClick={onToggle} className="text-brand-700" />
         </div>
       </div>
       <div className="flex-1 space-y-3 overflow-y-auto bg-canvas p-3">

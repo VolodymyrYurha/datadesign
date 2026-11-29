@@ -1,8 +1,10 @@
 package ch.usi.studysystem.application.professor;
 
+import ch.usi.studysystem.domain.common.Page;
+import ch.usi.studysystem.domain.common.PageRequest;
+import ch.usi.studysystem.domain.common.SortRequest;
 import ch.usi.studysystem.domain.professor.Professor;
 import ch.usi.studysystem.domain.professor.ProfessorRepository;
-import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 
@@ -21,12 +23,12 @@ public class ProfessorService {
         this.professors = professors;
     }
 
-    public List<Professor> list(String name) {
+    public Page<Professor> list(String name, PageRequest page, SortRequest sort) {
         String q = name == null ? null : name.strip();
         if (q != null && q.length() > MAX_QUERY_LENGTH) {
             q = q.substring(0, MAX_QUERY_LENGTH);
         }
-        return professors.search(q);
+        return professors.search(q, page, sort);
     }
 
     public Optional<Professor> get(String id) {

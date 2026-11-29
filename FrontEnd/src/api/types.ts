@@ -40,3 +40,12 @@ export interface Professor {
   profileUrl: string | null
   courses: TaughtCourse[]
 }
+
+// Mirrors ch.usi.studysystem.domain.common.Page: one page of a list plus totals for the pager.
+export interface Page<T> {
+  items: T[]
+  page: number // 1-based
+  size: number
+  total: number // all matches, not just this page
+  totalPages: number
+}
