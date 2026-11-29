@@ -26,12 +26,18 @@ docker compose up -d --build
 
 | URL | What |
 |---|---|
-| http://localhost:5173 | Frontend (status page + query inspector) |
+| http://localhost:5173 | Frontend (professors, status, query inspector) |
 | http://localhost:8080/scalar | API docs (Scalar) |
 | http://localhost:8080/api/system/health | Pings all three DBs (200 if all up, 503 otherwise) |
 | http://localhost:7474 | Neo4j Browser (user `neo4j`, password `usi-study-pass`) |
 | http://localhost:8081 | DbGate, MongoDB web UI (no login, `USI MongoDB` connection preconfigured) |
 | http://localhost:5601 | Kibana (no login) |
+
+Neo4j and MongoDB come up **filled with the real scraped dataset** (no mocks): the one-shot `mongo-init`
+service creates the collections and validators, then `seed` loads `DataPipeline/data/canonical` into both
+stores (913 nodes / 9,300 relationships in Neo4j; 5 programs, 135 courses, 173 professors, 600 students in
+MongoDB). It upserts by id, so it runs safely on every `up`. After the dataset changes:
+`docker compose up -d --build seed`. Details: [`DataPipeline/loaders/README.md`](DataPipeline/loaders/README.md).
 
 DB ports for drivers and desktop tools: Neo4j bolt `7687`, MongoDB `27017`, Elasticsearch `9200`.
 After a code change, rebuild just that container: `docker compose up -d --build api` (or `web`).
@@ -43,7 +49,7 @@ Start only the databases (and their UIs if you want them), then run the backend 
 
 ```bash
 cd DataBase-infrastructure
-docker compose up -d neo4j mongo elasticsearch elastic-init   # + mongo-ui kibana kibana-init
+docker compose up -d seed elastic-init             # Neo4j + Mongo (filled) + Elasticsearch; + mongo-ui kibana kibana-init
 
 cd ../BackEnd
 ./mvnw install -DskipTests                           # first time only
@@ -74,7 +80,8 @@ References point inward: `api -> application, dal, infrastructure`, `dal -> doma
 from a module it doesn't reference.
 
 Adding a feature usually means: a model + repository interface in `domain`, the implementation in
-`dal/<store>`, a service in `application`, and a controller in `api`. The DB health check
+`dal/<store>`, a service in `application`, and a controller in `api`. The Professors page is a worked
+example through every layer: [`ADDING-A-FEATURE.md`](ADDING-A-FEATURE.md). The DB health check
 (`SystemHealthService` using `Neo4jService`/`MongoService`/`ElasticService` -> `SystemController`)
 is a working example.
 
