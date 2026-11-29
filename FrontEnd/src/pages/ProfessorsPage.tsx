@@ -47,7 +47,7 @@ export function ProfessorsPage() {
 
       {list.error && <Alert tone="danger">Backend error: {list.error}</Alert>}
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+      <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
         <DataTable
           columns={columns}
           rows={list.error ? [] : list.data}
