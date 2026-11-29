@@ -514,10 +514,48 @@ def parse_program(html, url):
 
 
 # ----------------------------------------------------------------- person page
+# Exact job titles, used only as a fallback when a profile page has no "Roles" section.
 _POSITION_RE = re.compile(
-    r"\b(full professor|associate professor|assistant professor|professor|senior lecturer|lecturer|"
-    r"researcher|postdoc|post-doctoral|teaching assistant|assistant|adjunct|visiting|titular|"
-    r"research fellow|research associate|phd student|doctoral)\b", re.I)
+    r"^(full professor|associate professor|assistant professor|professor|"
+    r"senior lecturer|lecturer|researcher|postdoc|post-doc|post-doctoral researcher|"
+    r"teaching assistant|assistant|adjunct professor|visiting professor|"
+    r"research fellow|research associate|ph\.?d\.? student|external phd student|doctoral student)$",
+    re.I
+)
+# Administrative roles: only used when the person has no academic role.
+_ADMIN_ROLES = {"dean", "vice-dean", "pro-rector", "rector", "program manager", "director"}
+_ROLE_SECTION_END = {"Links", "Social media", "Others", "Update data", "Edit profile", "Contact"}
+
+
+def _roles_from_section(lines):
+    """The "Roles" block lists (organisational unit, role) pairs, e.g.
+    "Faculty of Informatics" / "Full Professor". Returns roles at Informatics first, then other faculties."""
+    if "Roles" not in lines:
+        return []
+    sec = []
+    for l in lines[lines.index("Roles") + 1:]:
+        if l in _ROLE_SECTION_END:
+            break
+        sec.append(l)
+    informatics, other = [], []
+    for unit, role in zip(sec, sec[1:]):
+        if unit == "Faculty of Informatics":
+            informatics.append(role)
+        elif unit.startswith("Faculty of"):
+            other.append(role)
+    return informatics + other
+
+
+def _pick_position(lines, start):
+    roles = _roles_from_section(lines)
+    academic = [r for r in roles if r.lower() not in _ADMIN_ROLES]
+    if academic or roles:
+        return (academic or roles)[0]
+    for l in lines[start:start + 25]:
+        candidate = clean(l).strip(" ,.;:")
+        if _POSITION_RE.fullmatch(candidate):
+            return candidate
+    return ""
 
 
 def split_name(full, short=None, slug=None):
@@ -561,10 +599,6 @@ def parse_person(html, url, short_name=None):
     last, first = split_name(full_name, short_name, slug)
     lines = text_lines(root)
     start = lines.index(full_name) + 1 if full_name in lines else 0
-    position = ""
-    for l in lines[start:start + 25]:
-        if len(l) <= 90 and _POSITION_RE.search(l):
-            position = l
-            break
+    position = _pick_position(lines, start)
     return {"rawId": pid, "firstName": first, "lastName": last,
             "position": position, "profileUrl": canon_url(url)}

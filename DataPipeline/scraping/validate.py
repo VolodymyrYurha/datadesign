@@ -11,6 +11,8 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
+from loaders.dataset import resolve_requires
+
 from . import config
 from .io_utils import read_jsonl
 
@@ -76,11 +78,13 @@ def main(argv=None):
         if c not in taught:
             err(f"course without professor: {c}")
 
-    # Prerequisites: references + no cycles (Kahn)
+    # Prerequisites: references + no cycles (Kahn). Check the edges that are actually loaded
+    # (scraped + synthetic fill-in, loaders/dataset.py), not only the synthetic file.
+    loaded_requires, _, _ = resolve_requires(courses, prerequisite_details, prereqs)
     graph = defaultdict(set)
     indeg = defaultdict(int)
 
-    for r in prereqs:
+    for r in loaded_requires:
         a, b = r["courseId"], r["requiresCourseId"]
 
         if a not in C or b not in C:

@@ -89,18 +89,28 @@ def load(directory: Path = CANONICAL, write_unmatched: bool = True) -> Dataset:
 
 
 def _build_requires(ds: Dataset, details: list[dict], synthetic: list[dict]) -> None:
+    ds.requires, ds.unmatched, ds.dropped_cycles = resolve_requires(ds.courses, details, synthetic)
+
+
+def resolve_requires(courses: list[dict], details: list[dict], synthetic: list[dict]
+                     ) -> tuple[list[dict], list[dict], list[dict]]:
+    """The single definition of which REQUIRES edges exist. Used by the loaders AND by
+    scraping.generate_synthetic, so generated student histories respect exactly the prerequisites
+    that end up in Neo4j/Mongo. Returns (edges, unmatched scraped entries, edges dropped for cycles)."""
     by_title: dict[str, list[str]] = {}
-    for c in ds.courses:
+    for c in courses:
         by_title.setdefault(normalize_title(c["title"]), []).append(c["id"])
 
     edges: list[dict] = []
+    unmatched: list[dict] = []
+    dropped: list[dict] = []
     seen: set[tuple[str, str]] = set()
 
     def add(course_id: str, required_id: str, source: str) -> None:
         if course_id == required_id or (course_id, required_id) in seen:
             return
         if _reachable(edges, required_id, course_id):  # required already (indirectly) requires course
-            ds.dropped_cycles.append({"courseId": course_id, "requiresCourseId": required_id, "source": source})
+            dropped.append({"courseId": course_id, "requiresCourseId": required_id, "source": source})
             return
         seen.add((course_id, required_id))
         edges.append({"courseId": course_id, "requiresCourseId": required_id, "source": source})
@@ -109,7 +119,7 @@ def _build_requires(ds: Dataset, details: list[dict], synthetic: list[dict]) -> 
     for d in details:
         matches = by_title.get(normalize_title(d["prerequisiteName"]), [])
         if not matches:
-            ds.unmatched.append(d)
+            unmatched.append(d)
             continue
         for m in matches:
             add(d["courseId"], m, "scraped")
@@ -118,7 +128,7 @@ def _build_requires(ds: Dataset, details: list[dict], synthetic: list[dict]) -> 
     for s in synthetic:
         if s["courseId"] not in with_scraped:
             add(s["courseId"], s["requiresCourseId"], "synthetic")
-    ds.requires = edges
+    return edges, unmatched, dropped
 
 
 def _reachable(edges: list[dict], start: str, target: str) -> bool:
