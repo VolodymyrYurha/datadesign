@@ -63,7 +63,7 @@ cache, so we scrape once.
 |---|---|
 | Students | Fake names (Faker), fake matriculation numbers, `@student.example` emails |
 | ENROLLED_IN | Spread students over the programs |
-| TOOK | Each student takes the courses of their program by study year; grades 1 to 6 in 0.25 steps, mostly 4.5 to 5.5, about 10% failed |
+| TOOK | Each student takes the courses of their program by study year, only after passing every REQUIRES edge that the loaders create (scraped first, synthetic fill-in; shared `loaders.dataset.resolve_requires`) in an earlier semester; grades 1 to 6 in 0.25 steps, mostly 4.5 to 5.5, about 10% failed |
 | REQUIRES (fallback only) | Only if a program ends up with too few scraped prerequisites: add a few edges between courses with no published prerequisites, year 1 before year 2, no cycles, `source: synthetic` |
 
 The generator uses a fixed random seed, so the data is the same on every run.

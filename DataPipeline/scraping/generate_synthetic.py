@@ -13,6 +13,8 @@ from collections import defaultdict
 
 from faker import Faker
 
+from loaders.dataset import resolve_requires
+
 from . import config
 from .io_utils import read_jsonl, write_jsonl
 
@@ -96,6 +98,16 @@ def main(argv=None):
     prereq_rows = [{"courseId": c, "requiresCourseId": r, "synthetic": True}
                    for c in sorted(prereq) for r in prereq[c]]
 
+    # Student histories must follow the prerequisites that are actually loaded into the databases:
+    # scraped ones win, synthetic ones only fill in courses without a scraped prerequisite
+    # (loaders/dataset.py). Using only the synthetic set here made ~11% of TOOK rows violate REQUIRES.
+    details_path = src / "prerequisite_details.jsonl"
+    details = read_jsonl(details_path) if details_path.exists() else []
+    edges, _, _ = resolve_requires(list(courses.values()), details, prereq_rows)
+    requires = defaultdict(set)
+    for e in edges:
+        requires[e["courseId"]].add(e["requiresCourseId"])
+
     by_prog = defaultdict(lambda: defaultdict(list))      # pid -> year -> [(cid, type, sem)]
     for r in sorted(pcs, key=lambda r: (r["programId"], r["studyYear"], r["courseId"])):
         by_prog[r["programId"]][r["studyYear"]].append(
@@ -138,12 +150,19 @@ def main(argv=None):
         for y in range(1, last_year + 1):
             ay = start_year + y - 1
             in_progress = (not graduated) and y == elapsed + 1
-            for cid, ctype, sem in by_prog[pid].get(y, []):
+            year_courses = by_prog[pid].get(y, [])
+            # Fall before spring; a prerequisite counts only if it was passed in an earlier semester.
+            year_courses = sorted(year_courses, key=lambda t: t[2] == "spring")
+            passed_before = set(passed)
+            current_sem = None
+            for cid, ctype, sem in year_courses:
+                if sem != current_sem:
+                    current_sem, passed_before = sem, set(passed)
                 if ctype == "elective" and rng.random() > 0.6:
                     continue
-                if any(r not in passed for r in prereq.get(cid, [])):
+                if any(r not in passed_before for r in requires.get(cid, ())):
                     continue
-                label = f"{ay}-spring" if False else (f"{ay + 1}-spring" if sem == "spring" else f"{ay}-fall")
+                label = f"{ay + 1}-spring" if sem == "spring" else f"{ay}-fall"
                 if in_progress:
                     took.append({"studentId": sid, "courseId": cid, "semester": label,
                                  "status": "enrolled", "grade": None, "synthetic": True})

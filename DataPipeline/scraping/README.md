@@ -121,7 +121,7 @@ The final validated dataset contains:
 | Teaching relationships         | 369     |
 | Students                       | 600     |
 | Enrollments                    | 600     |
-| Course-taking records          | 9,021   |
+| Course-taking records          | 8,143   |
 | Synthetic prerequisites        | 27      |
 | Scraped prerequisite details   | 23      |
 
@@ -188,7 +188,7 @@ Final output:
 
 ```
 programs=5 courses=135 professors=173 students=600
-took=9021 prerequisites=27 prerequisite_details=23
+took=8143 prerequisites=27 prerequisite_details=23
 
 OK: no errors
 ```
