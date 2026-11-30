@@ -3,6 +3,7 @@ import { QueryInspector } from './components/QueryInspector'
 import { usePersistentState } from './hooks/usePersistentState'
 import { CoursePage, CoursesPage } from './pages/CoursesPage'
 import { ProfessorPage, ProfessorsPage } from './pages/ProfessorsPage'
+import { ProgramPage, ProgramsPage } from './pages/ProgramsPage'
 import { Link, navigate, useLocation } from './router'
 import { StatusPage } from './pages/StatusPage'
 import { UiKitPage } from './pages/UiKitPage'
@@ -21,6 +22,7 @@ interface PageDef {
 const pages = {
   professors: { label: 'Professors', group: 'Browse', icon: 'professors', component: ProfessorsPage, detail: ProfessorPage },
   courses: { label: 'Courses', group: 'Browse', icon: 'courses', component: CoursesPage, detail: CoursePage },
+  programs: { label: 'Programs', group: 'Browse', icon: 'programs', component: ProgramsPage, detail: ProgramPage },
   status: { label: 'Status', group: 'System', icon: 'status', component: StatusPage },
   uikit: { label: 'UI kit', group: 'System', icon: 'uikit', component: UiKitPage },
 } satisfies Record<string, PageDef>

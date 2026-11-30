@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import type { Course, CourseDetails, Page, Program } from '../api/types'
 import { CourseChain, chainSummary } from '../components/CourseChain'
+import { ChartTitle } from '../components/ChartTitle'
 import { GradeChart, medianGrade } from '../components/GradeChart'
 import { PositionBadge } from '../components/PositionBadge'
 import {
@@ -27,6 +28,7 @@ import {
   EntityPage,
   FactGrid,
   FilterChips,
+  Icons,
   InfoHint,
   Modal,
   PageHeader,
@@ -44,7 +46,7 @@ import {
  * GET /api/courses?q=&fullText=&semester=&programId=&page=&size=&sort=&order=  ->  Page<Course>
  * GET /api/courses/{id}  ->  CourseDetails: the record ($lookup of program levels), the prerequisite chain and
  *                            what it unlocks (Neo4j REQUIRES*1..10), and the students' results (Mongo $unwind/$group/$bucket).
- * GET /api/programs      ->  the Program filter options.
+ * GET /api/programs?size=0  ->  the Program filter options.
  *
  * The open modal is in the URL (?open=35265626), so Back closes it and a link to it can be shared.
  */
@@ -108,7 +110,7 @@ export function CoursesPage() {
   if (semester !== 'all') params.set('semester', semester)
   if (programId) params.set('programId', programId)
   const list = useApi<Page<Course>>(`/api/courses?${params}`)
-  const programs = useApi<Program[]>('/api/programs')
+  const programs = useApi<Page<Program>>('/api/programs?size=0')
   const result = list.data
 
   // Any filter change starts again from page 1.
@@ -132,21 +134,20 @@ export function CoursesPage() {
           </>
         }
         actions={
-          <div className="flex w-full max-w-md min-w-48 flex-col items-end gap-1">
+          <div className="w-full max-w-md min-w-48">
             <SearchInput
               value={query}
               onChange={refilter(setQuery)}
               placeholder={fullText ? 'Search titles, descriptions and objectives' : 'Search by title'}
+              toggles={[
+                {
+                  icon: <Icons.description className="size-4" />,
+                  label: 'Also search descriptions and objectives (MongoDB $text)',
+                  active: fullText,
+                  onChange: refilter(setFullText),
+                },
+              ]}
             />
-            <label className="flex cursor-pointer items-center gap-1.5 text-xs text-muted" title="MongoDB $text search on the course_text index">
-              <input
-                type="checkbox"
-                checked={fullText}
-                onChange={(e) => refilter(setFullText)(e.target.checked)}
-                className="accent-brand-600"
-              />
-              Also search descriptions
-            </label>
           </div>
         }
       />
@@ -169,7 +170,7 @@ export function CoursesPage() {
           onChange={refilter(setProgramId)}
           options={[
             { value: '', label: 'All programs' },
-            ...(programs.data ?? []).map((p) => ({ value: p.id, label: p.name })),
+            ...(programs.data?.items ?? []).map((p) => ({ value: p.id, label: p.name })),
           ]}
         />
       </div>
@@ -330,7 +331,9 @@ function CourseBody({ d, full = false }: { d: CourseDetails; full?: boolean }) {
         <ul className="divide-y divide-line rounded-control border border-line">
           {c.programs.map((p) => (
             <li key={p.programId} className="flex items-center gap-3 px-3 py-2">
-              <span className="flex-1">{p.name}</span>
+              <Link to={entityPath('programs', p.programId)} className="flex-1 hover:text-brand-700 hover:underline">
+                {p.name}
+              </Link>
               {p.studyYear != null && <span className="text-xs text-muted">Year {p.studyYear}</span>}
               <Badge tone={includeTone(p.type)}>{p.type}</Badge>
             </li>
@@ -389,7 +392,12 @@ function CourseBody({ d, full = false }: { d: CourseDetails; full?: boolean }) {
                 hint={median != null ? `median ${median.toFixed(2).replace(/0$/, '')}` : undefined}
               />
             </div>
-            {s.grades.length > 0 && <GradeChart grades={s.grades} />}
+            {s.grades.length > 0 && (
+              <div>
+                <ChartTitle title="Grade distribution" subtitle={`${graded} graded students · dashed line = pass (4.0)`} />
+                <GradeChart grades={s.grades} />
+              </div>
+            )}
           </div>
         )}
       </Section>

@@ -38,9 +38,9 @@ export function DetailsPanel({
 }
 
 /** Labelled group inside a details panel or modal. `badge` goes next to the title (e.g. the DB that answered). */
-export function Section({ title, badge, children }: { title: string; badge?: ReactNode; children: ReactNode }) {
+export function Section({ title, badge, id, children }: { title: string; badge?: ReactNode; id?: string; children: ReactNode }) {
   return (
-    <section>
+    <section id={id} className={id ? 'scroll-mt-6' : undefined}>
       <h3 className="mb-1.5 flex items-center gap-2 text-xs font-semibold tracking-wide text-muted uppercase">
         {title}
         {badge && <span className="normal-case tracking-normal">{badge}</span>}

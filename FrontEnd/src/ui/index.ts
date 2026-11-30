@@ -2,7 +2,7 @@
 // Matches the "Design system" page in Figma.
 export { cx } from './cx'
 export { Button, Spinner, type ButtonProps } from './Button'
-export { Input, SearchInput } from './SearchInput'
+export { Input, SearchInput, type SearchToggle } from './SearchInput'
 export { Badge, DbBadge, type Tone } from './Badge'
 export { Card, StatCard } from './Card'
 export { PageHeader } from './PageHeader'
@@ -13,6 +13,7 @@ export { DetailsPanel, Section, Modal, InfoGrid, FactGrid } from './DetailsPanel
 export { FilterChips, type ChipOption } from './FilterChips'
 export { Select, type SelectOption } from './Select'
 export { EntityPage } from './EntityPage'
+export { Outline, type OutlineItem } from './Outline'
 export { InfoHint } from './InfoHint'
 export { Icons, IconButton, UsiLogo, type IconName } from './icons'
 export { Pagination, ALL_ROWS, PAGE_SIZES, DEFAULT_PAGE_SIZE, pageNumbers } from './Pagination'

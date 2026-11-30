@@ -134,18 +134,18 @@ export function medianGrade(grades: CourseStats['grades']): number | null {
 }
 
 /** 23 -> 25, 7 -> 8: a round axis maximum a bit above the highest count. */
-function niceMax(v: number) {
+export function niceMax(v: number) {
   const step = v <= 5 ? 1 : v <= 20 ? 5 : v <= 50 ? 10 : v <= 100 ? 20 : 50
   return Math.ceil((v * 1.1) / step) * step
 }
 
-function ticks(max: number) {
+export function ticks(max: number) {
   const step = max <= 5 ? 1 : max <= 20 ? 5 : max <= 50 ? 10 : max <= 100 ? 20 : 50
   return Array.from({ length: Math.floor(max / step) + 1 }, (_, i) => i * step)
 }
 
 /** Monotone cubic (Fritsch-Carlson) path through the points: smooth, no overshoot. */
-function monotonePath(p: ReadonlyArray<readonly [number, number]>) {
+export function monotonePath(p: ReadonlyArray<readonly [number, number]>) {
   const n = p.length
   const dx: number[] = []
   const m: number[] = []
