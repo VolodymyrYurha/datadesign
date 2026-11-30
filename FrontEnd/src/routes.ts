@@ -1,8 +1,8 @@
 /**
  * URLs of entity pages. Ids keep their type prefix everywhere else ("course:35265626"); in the URL the prefix
- * is implied by the path, so links read /courses/35265626 and /professors/95ecad00....
+ * is implied by the path, so links read /courses/35265626, /professors/95ecad00... and /programs/54.
  */
-const prefixes = { courses: 'course:', professors: 'prof:' } as const
+const prefixes = { courses: 'course:', professors: 'prof:', programs: 'program:' } as const
 export type EntityKind = keyof typeof prefixes
 
 /** "course:35265626" -> "35265626" */

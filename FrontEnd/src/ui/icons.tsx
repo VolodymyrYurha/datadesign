@@ -21,6 +21,15 @@ function Svg({ children, className = 'size-[18px]' }: { children: ReactNode; cla
 type IconProps = { className?: string }
 
 export const Icons = {
+  /** A page with text lines: "search in descriptions" toggle of the search box. */
+  description: (p: IconProps) => (
+    <Svg {...p}>
+      <path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z" />
+      <path d="M14 3v5h5" />
+      <path d="M9 13h6" />
+      <path d="M9 17h6" />
+    </Svg>
+  ),
   professors: (p: IconProps) => (
     <Svg {...p}>
       <circle cx="12" cy="8" r="4" />
