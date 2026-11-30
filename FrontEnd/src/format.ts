@@ -50,3 +50,29 @@ export function levelsLabel(levels: Array<string | null | undefined>): string {
   const unique = [...new Set(levels.filter(Boolean) as string[])].sort()
   return unique.length ? unique.map((l) => l[0].toUpperCase() + l.slice(1)).join(' / ') : '-'
 }
+
+/**
+ * Seniority ladder for professor positions, from 1 (cold) to 7 (hot); 0 = unknown.
+ * Same ladder as the backend's position sort (MongoProfessorRepository.SENIORITY).
+ */
+export const SENIORITY_LEVELS = [
+  { rank: 1, label: 'PhD / assistant' },
+  { rank: 2, label: 'Post-doc / researcher' },
+  { rank: 3, label: 'Lecturer' },
+  { rank: 4, label: 'Adjunct professor' },
+  { rank: 5, label: 'Assistant professor' },
+  { rank: 6, label: 'Associate professor' },
+  { rank: 7, label: 'Full professor' },
+] as const
+
+export function seniorityRank(position: string | null | undefined): number {
+  const p = (position ?? '').toLowerCase()
+  if (/^full professor/.test(p)) return 7
+  if (/^associate professor/.test(p)) return 6
+  if (/^assistant professor/.test(p)) return 5
+  if (/professor/.test(p)) return 4
+  if (/lecturer/.test(p)) return 3
+  if (/post-?doc|researcher/.test(p)) return 2
+  if (/ph.?d|assistant/.test(p)) return 1
+  return 0
+}

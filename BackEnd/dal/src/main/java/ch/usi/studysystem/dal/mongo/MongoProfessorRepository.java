@@ -50,17 +50,33 @@ public class MongoProfessorRepository implements ProfessorRepository {
                   { "$match": %s },
                   { "$addFields": {
                       "_sortName": { "$toLower": { "$concat": [ { "$ifNull": [ "$firstName", "" ] }, " ", { "$ifNull": [ "$lastName", "" ] } ] } },
-                      "_sortPosition": { "$toLower": { "$ifNull": [ "$position", "" ] } },
+                      "_sortPosition": %s,
                       "_courseCount": { "$size": { "$ifNull": [ "$courses", [] ] } } } },
                   { "$sort": %s },
                   { "$project": { "_sortName": 0, "_sortPosition": 0, "_courseCount": 0 } },
                   { "$facet": {
                       "items": [ %s ],
                       "total": [ { "$count": "n" } ] } }
-                ]""".formatted(match, sortStage(sort), items);
+                ]""".formatted(match, SENIORITY, sortStage(sort), items);
         List<Map<String, Object>> result = mongo.aggregate(COLLECTION, pipeline);
         return toPage(result.isEmpty() ? Map.of() : result.getFirst(), page);
     }
+
+    /**
+     * Seniority rank of a position, 1 (PhD student / assistant) to 7 (full professor), 0 when unknown.
+     * Sorting by "position" uses this ladder instead of the alphabet, so "Full Professor" is not next to "External PhD student".
+     * The frontend uses the same ladder for the cold-to-hot position badge ({@code FrontEnd/src/format.ts}).
+     */
+    static final String SENIORITY = """
+            { "$switch": { "branches": [
+                { "case": { "$regexMatch": { "input": { "$ifNull": [ "$position", "" ] }, "regex": "^full professor", "options": "i" } }, "then": 7 },
+                { "case": { "$regexMatch": { "input": { "$ifNull": [ "$position", "" ] }, "regex": "^associate professor", "options": "i" } }, "then": 6 },
+                { "case": { "$regexMatch": { "input": { "$ifNull": [ "$position", "" ] }, "regex": "^assistant professor", "options": "i" } }, "then": 5 },
+                { "case": { "$regexMatch": { "input": { "$ifNull": [ "$position", "" ] }, "regex": "professor", "options": "i" } }, "then": 4 },
+                { "case": { "$regexMatch": { "input": { "$ifNull": [ "$position", "" ] }, "regex": "lecturer", "options": "i" } }, "then": 3 },
+                { "case": { "$regexMatch": { "input": { "$ifNull": [ "$position", "" ] }, "regex": "post-?doc|researcher", "options": "i" } }, "then": 2 },
+                { "case": { "$regexMatch": { "input": { "$ifNull": [ "$position", "" ] }, "regex": "ph.?d|assistant", "options": "i" } }, "then": 1 } ],
+              "default": 0 } }""";
 
     /**
      * Allow-listed sort fields. Ties fall back to the name and then the id, so pages never overlap.

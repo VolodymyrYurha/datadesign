@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { PositionBadge } from '../components/PositionBadge'
 import {
   Alert,
   Badge,
@@ -130,6 +131,14 @@ export function UiKitPage() {
           />
           <Badge tone="danger">compulsory</Badge>
           <Badge tone="brand">elective</Badge>
+        </div>
+      </Block>
+
+      <Block title="Position badges (seniority, cold to hot)">
+        <div className="flex flex-wrap gap-2">
+          {['Ph.D. Student', 'Post-doc', 'Lecturer', 'Adjunct Professor', 'Assistant Professor', 'Associate Professor', 'Full Professor', ''].map((p) => (
+            <PositionBadge key={p} position={p} />
+          ))}
         </div>
       </Block>
 

@@ -25,7 +25,7 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>Queries here, for the "7 MongoDB queries" of the assignment:
  * <ul>
  *   <li>{@link #search}: filter (semester, embedded program id, title regex or {@code $text}) + sort + paging in one {@code $facet}</li>
- *   <li>{@link #findById}: {@code $lookup} into {@code programs} to add each program's level</li>
+ *   <li>{@link #findById}: two {@code $lookup}s, into {@code programs} (level) and {@code professors} (position)</li>
  *   <li>{@link #stats}: {@code $unwind} the students' embedded courses, {@code $group} for pass rate and average,
  *       and a second {@code $group} by exact grade for the distribution chart</li>
  * </ul>
@@ -98,7 +98,8 @@ public class MongoCourseRepository implements CourseRepository {
 
     @Override
     public Optional<Course> findById(String id) {
-        // $lookup is MongoDB's join: for each embedded program summary, fetch the program document's level.
+        // $lookup is MongoDB's join: for each embedded program summary fetch the program's level, and for each
+        // embedded professor summary the professor's position (for the seniority badge).
         String pipeline = """
                 [
                   { "$match": { "_id": %s } },
@@ -107,7 +108,13 @@ public class MongoCourseRepository implements CourseRepository {
                       "localField": "programs.programId",
                       "foreignField": "_id",
                       "pipeline": [ { "$project": { "level": 1 } } ],
-                      "as": "_programDocs" } }
+                      "as": "_programDocs" } },
+                  { "$lookup": {
+                      "from": "professors",
+                      "localField": "professors.professorId",
+                      "foreignField": "_id",
+                      "pipeline": [ { "$project": { "position": 1 } } ],
+                      "as": "_professorDocs" } }
                 ]""".formatted(quote(id));
         return mongo.aggregate(COLLECTION, pipeline).stream().findFirst().map(MongoCourseRepository::toCourse);
     }
@@ -173,6 +180,10 @@ public class MongoCourseRepository implements CourseRepository {
         List<Map<String, Object>> programs = (List<Map<String, Object>>) doc.getOrDefault("programs", List.of());
         List<Map<String, Object>> prereqs = (List<Map<String, Object>>) doc.getOrDefault("prerequisites", List.of());
         List<Map<String, Object>> programDocs = (List<Map<String, Object>>) doc.getOrDefault("_programDocs", List.of());
+        List<Map<String, Object>> professorDocs = (List<Map<String, Object>>) doc.getOrDefault("_professorDocs", List.of());
+        Map<Object, Object> positions = professorDocs.stream()
+                .filter(p -> p.get("position") != null)
+                .collect(Collectors.toMap(p -> p.get("_id"), p -> p.get("position"), (a, b) -> a));
         Map<Object, Object> levels = programDocs.stream()
                 .filter(p -> p.get("level") != null)
                 .collect(Collectors.toMap(p -> p.get("_id"), p -> p.get("level"), (a, b) -> a));
@@ -187,7 +198,8 @@ public class MongoCourseRepository implements CourseRepository {
                 (String) doc.get("examInfo"),
                 (String) doc.get("url"),
                 profs.stream()
-                        .map(p -> new Course.Teacher((String) p.get("professorId"), (String) p.get("name"), (String) p.get("role")))
+                        .map(p -> new Course.Teacher((String) p.get("professorId"), (String) p.get("name"), (String) p.get("role"),
+                                (String) positions.get(p.get("professorId"))))
                         .toList(),
                 programs.stream()
                         .map(p -> new Course.ProgramLink(

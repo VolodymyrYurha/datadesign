@@ -55,6 +55,7 @@ export interface CourseTeacher {
   professorId: string
   name: string
   role: 'director' | 'assistant'
+  position: string | null // only on the details call ($lookup into professors)
 }
 
 export interface CourseProgram {
