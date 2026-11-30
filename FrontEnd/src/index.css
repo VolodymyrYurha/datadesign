@@ -98,3 +98,33 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
+
+/* Marquee (ui/Marquee.tsx): slide a too-long line to its end, pause, slide back. */
+@keyframes marquee {
+  0%,
+  15% {
+    transform: translateX(0);
+  }
+  45%,
+  60% {
+    transform: translateX(var(--marquee-shift));
+  }
+  90%,
+  100% {
+    transform: translateX(0);
+  }
+}
+.marquee,
+.group:hover .marquee-on-hover {
+  animation: marquee var(--marquee-duration, 8s) ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .marquee,
+  .group:hover .marquee-on-hover {
+    animation: none;
+  }
+}
+/* Soft fade at the right edge of a cut-off line, so it reads as "continues" rather than chopped. */
+.marquee-fade {
+  mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+}

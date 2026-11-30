@@ -176,3 +176,59 @@ export interface ProgramDetails {
   professors: ProgramProfessor[]
   overlaps: ProgramOverlap[]
 }
+
+// Mirrors the records of ch.usi.studysystem.domain.graph.GraphRepository and application.graph (GET /api/graph/...).
+export type GraphLabel = 'Course' | 'Professor' | 'Program' | 'Student'
+export type GraphRel = 'INCLUDES' | 'TEACHES' | 'REQUIRES' | 'ENROLLED_IN' | 'TOOK'
+
+export interface GraphNode {
+  id: string
+  name: string
+  label: GraphLabel
+  /** Distance from the focus (0 = the focus). */
+  hops: number
+}
+
+export interface GraphEdge {
+  from: string
+  to: string
+  type: GraphRel
+  /** Relationship properties: role, type (compulsory/elective), studyYear, status, grade, semester... */
+  props: Record<string, unknown>
+}
+
+export interface GraphView {
+  focus: GraphNode
+  nodes: GraphNode[]
+  edges: GraphEdge[]
+  truncated: boolean
+}
+
+export interface GraphPath {
+  nodes: GraphNode[]
+  edges: GraphEdge[]
+}
+
+export interface GraphCount {
+  name: string
+  count: number
+}
+
+export interface GraphHub {
+  id: string
+  name: string
+  label: GraphLabel
+  degree: number
+}
+
+export interface GraphOverview {
+  labels: GraphCount[]
+  relationships: GraphCount[]
+  hubs: GraphHub[]
+}
+
+export interface GraphNodeDetails {
+  node: GraphNode
+  degree: Array<{ type: GraphRel; direction: 'in' | 'out'; count: number }>
+  facts: Array<{ key: string; value: string | number }>
+}

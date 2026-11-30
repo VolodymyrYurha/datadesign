@@ -57,6 +57,39 @@ export const Icons = {
       <path d="m2 17 10 5 10-5" />
     </Svg>
   ),
+  /** Three connected nodes: the Graph page. */
+  graph: (p: IconProps) => (
+    <Svg {...p}>
+      <circle cx="5" cy="6" r="2.5" />
+      <circle cx="19" cy="6" r="2.5" />
+      <circle cx="12" cy="18" r="2.5" />
+      <path d="M7.5 6h9" />
+      <path d="m6.3 8.2 4.4 7.6" />
+      <path d="m17.7 8.2-4.4 7.6" />
+    </Svg>
+  ),
+  /** Bullet list: the graph legend toggle. */
+  legend: (p: IconProps) => (
+    <Svg {...p}>
+      <circle cx="5" cy="6" r="1.5" />
+      <rect x="3.5" y="10.5" width="3" height="3" rx="0.5" />
+      <circle cx="5" cy="18" r="1.5" />
+      <path d="M10 6h10" />
+      <path d="M10 12h10" />
+      <path d="M10 18h10" />
+    </Svg>
+  ),
+  plus: (p: IconProps) => (
+    <Svg {...p}>
+      <path d="M12 5v14" />
+      <path d="M5 12h14" />
+    </Svg>
+  ),
+  minus: (p: IconProps) => (
+    <Svg {...p}>
+      <path d="M5 12h14" />
+    </Svg>
+  ),
   status: (p: IconProps) => (
     <Svg {...p}>
       <path d="M22 12h-4l-3 9L9 3l-3 9H2" />

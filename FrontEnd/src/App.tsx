@@ -4,6 +4,7 @@ import { usePersistentState } from "./hooks/usePersistentState";
 import { CoursePage, CoursesPage } from "./pages/CoursesPage";
 import { ProfessorPage, ProfessorsPage } from "./pages/ProfessorsPage";
 import { ProgramPage, ProgramsPage } from "./pages/ProgramsPage";
+import { GraphPage } from "./pages/GraphPage";
 import { Link, navigate, useLocation } from "./router";
 import { StatusPage } from "./pages/StatusPage";
 import { UiKitPage } from "./pages/UiKitPage";
@@ -40,6 +41,12 @@ const pages = {
     icon: "programs",
     component: ProgramsPage,
     detail: ProgramPage,
+  },
+  graph: {
+    label: "Graph",
+    group: "Browse",
+    icon: "graph",
+    component: GraphPage,
   },
   status: {
     label: "Status",
