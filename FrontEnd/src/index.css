@@ -1,1 +1,84 @@
 @import "tailwindcss";
+
+/*
+ * Design tokens for the USI Study System UI (Figma page "Design system").
+ * `static` keeps every variable in the CSS even if unused. Tailwind v4 turns every --color-* / --font-* / --radius-* below into utilities,
+ * e.g. --color-brand-600 -> bg-brand-600, text-brand-600, border-brand-600.
+ * Change a value here and the whole app follows (like a ResourceDictionary in WPF).
+ */
+@theme static {
+  /* Azure accent (primary actions, links, active nav, focus rings). 600 is the main shade. */
+  --color-brand-50: #eff6fc;
+  --color-brand-100: #deecf9;
+  --color-brand-200: #c7e0f4;
+  --color-brand-300: #a6d2f5;
+  --color-brand-400: #6cb4ee;
+  --color-brand-500: #2b88d8;
+  --color-brand-600: #0078d4;
+  --color-brand-700: #106ebe;
+  --color-brand-800: #005a9e;
+  --color-brand-900: #004578;
+
+  /* Light base */
+  --color-canvas: #f6f8fb; /* page background */
+  --color-surface: #ffffff; /* cards, tables, panels */
+  --color-line: #e3e8ef; /* borders and dividers */
+  --color-ink: #0f172a; /* primary text */
+  --color-muted: #64748b; /* secondary text */
+
+  /* One color per database, used by DbBadge and the inspector */
+  --color-neo4j: #6d28d9;
+  --color-neo4j-soft: #ede9fe;
+  --color-mongodb: #047857;
+  --color-mongodb-soft: #d1fae5;
+  --color-elastic: #b45309;
+  --color-elastic-soft: #fef3c7;
+
+  /* Status */
+  --color-success: #047857;
+  --color-success-soft: #ecfdf5;
+  --color-danger: #be123c;
+  --color-danger-soft: #fff1f2;
+  --color-warning: #b45309;
+  --color-warning-soft: #fffbeb;
+
+  /* Code block in the query inspector */
+  --color-code-bg: #f1f5fb;
+  --color-code-ink: #1e293b;
+
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  --radius-control: 0.5rem; /* buttons, inputs */
+  --radius-card: 0.75rem; /* cards, panels, modal */
+
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 1px 3px rgb(15 23 42 / 0.06);
+  --shadow-pop: 0 10px 30px rgb(15 23 42 / 0.12);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+/*
+ * The app is a fixed shell: the window itself never scrolls or "rubber-bands" (macOS overscroll bounce).
+ * Only the panels inside (table body, inspector, modal) scroll, and their bounce doesn't pass to the page.
+ */
+html,
+body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+* {
+  overscroll-behavior: contain;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
