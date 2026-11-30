@@ -1,7 +1,9 @@
-import { useState, type ComponentType } from 'react'
+import { useEffect, type ComponentType } from 'react'
 import { QueryInspector } from './components/QueryInspector'
 import { usePersistentState } from './hooks/usePersistentState'
-import { ProfessorsPage } from './pages/ProfessorsPage'
+import { CoursePage, CoursesPage } from './pages/CoursesPage'
+import { ProfessorPage, ProfessorsPage } from './pages/ProfessorsPage'
+import { Link, navigate, useLocation } from './router'
 import { StatusPage } from './pages/StatusPage'
 import { UiKitPage } from './pages/UiKitPage'
 import { IconButton, Icons, UsiLogo, cx, type IconName } from './ui'
@@ -11,17 +13,22 @@ interface PageDef {
   group: 'Browse' | 'System'
   icon: IconName
   component: ComponentType
+  /** Full page of one item, at /<key>/<id> (the "Open as page" target of the details modal). */
+  detail?: ComponentType<{ id: string }>
 }
 
-// Add a new feature page here (one line), see ADDING-A-FEATURE.md.
+// Add a new feature page here (one line), see ADDING-A-FEATURE.md. The key is the URL: /professors, /courses/<id>.
 const pages = {
-  professors: { label: 'Professors', group: 'Browse', icon: 'professors', component: ProfessorsPage },
+  professors: { label: 'Professors', group: 'Browse', icon: 'professors', component: ProfessorsPage, detail: ProfessorPage },
+  courses: { label: 'Courses', group: 'Browse', icon: 'courses', component: CoursesPage, detail: CoursePage },
   status: { label: 'Status', group: 'System', icon: 'status', component: StatusPage },
   uikit: { label: 'UI kit', group: 'System', icon: 'uikit', component: UiKitPage },
 } satisfies Record<string, PageDef>
 
 type PageKey = keyof typeof pages
 const groups = ['Browse', 'System'] as const
+const DEFAULT_PAGE: PageKey = 'professors'
+const isPageKey = (k: string | undefined): k is PageKey => k != null && k in pages
 const docsUrl = import.meta.env.VITE_API_DOCS_URL ?? 'http://localhost:8080/scalar'
 
 /**
@@ -29,10 +36,22 @@ const docsUrl = import.meta.env.VITE_API_DOCS_URL ?? 'http://localhost:8080/scal
  * Both fold states are remembered in localStorage.
  */
 export default function App() {
-  const [page, setPage] = useState<PageKey>('professors')
+  // The URL decides what is shown: /courses = list, /courses/35265626 = that course's page.
+  const { path, segments } = useLocation()
+  const page: PageKey = isPageKey(segments[0]) ? segments[0] : DEFAULT_PAGE
+  const detailId = segments[1]
+  const def: PageDef = pages[page]
+  const Detail = detailId ? def.detail : undefined
+  useEffect(() => {
+    if (!isPageKey(segments[0])) navigate(`/${DEFAULT_PAGE}`, { replace: true })
+  }, [segments[0]]) // eslint-disable-line react-hooks/exhaustive-deps
+  // A new page starts at the top (a modal opening does not change the path, so it keeps the scroll).
+  useEffect(() => {
+    document.querySelector('main')?.scrollTo({ top: 0 })
+  }, [path])
   const [navFolded, setNavFolded] = usePersistentState('ui.navFolded', false)
   const [inspectorFolded, setInspectorFolded] = usePersistentState('ui.inspectorFolded', false)
-  const Page = pages[page].component
+  const Page = def.component
 
   return (
     <div
@@ -63,9 +82,9 @@ export default function App() {
                   const Icon = Icons[pages[key].icon]
                   const active = key === page
                   return (
-                    <button
+                    <Link
                       key={key}
-                      onClick={() => setPage(key)}
+                      to={`/${key}`}
                       title={navFolded ? pages[key].label : undefined}
                       aria-label={pages[key].label}
                       className={cx(
@@ -76,7 +95,7 @@ export default function App() {
                     >
                       <Icon className={cx('size-[18px]', active ? 'text-brand-700' : 'text-muted')} />
                       {!navFolded && <span className="truncate">{pages[key].label}</span>}
-                    </button>
+                    </Link>
                   )
                 })}
             </div>
@@ -110,7 +129,7 @@ export default function App() {
       </nav>
 
       <main className="min-w-0 overflow-y-auto p-6">
-        <Page />
+        {Detail && detailId ? <Detail key={detailId} id={detailId} /> : <Page />}
       </main>
 
       <QueryInspector folded={inspectorFolded} onToggle={() => setInspectorFolded(!inspectorFolded)} />
