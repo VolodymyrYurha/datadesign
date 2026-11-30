@@ -79,6 +79,21 @@ export const Icons = {
       <path d="m13 17 5-5-5-5" />
     </Svg>
   ),
+  info: (p: IconProps) => (
+    <Svg {...p}>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 16v-4" />
+      <path d="M12 8h.01" />
+    </Svg>
+  ),
+  expand: (p: IconProps) => (
+    <Svg {...p}>
+      <path d="M15 3h6v6" />
+      <path d="M9 21H3v-6" />
+      <path d="m21 3-7 7" />
+      <path d="m3 21 7-7" />
+    </Svg>
+  ),
   external: (p: IconProps) => (
     <Svg {...p}>
       <path d="M15 3h6v6" />
