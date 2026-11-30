@@ -10,6 +10,8 @@ data that keeps different data in different NoSQL stores and combines them in on
 | `FrontEnd/` | Read-only UI with a query inspector | React 19, Vite, TypeScript, Tailwind |
 | `DataPipeline/` | Scraping, data generation, loaders, Spark | Python 3, PySpark |
 
+Current phase, team workflow and feature scope: [`PHASE-5.md`](PHASE-5.md).
+
 ## Prerequisites
 
 - Docker Desktop (give it at least 6 GB of RAM if you also run Kibana)
