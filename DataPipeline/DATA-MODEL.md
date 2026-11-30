@@ -125,7 +125,8 @@ DataPipeline/data/
   sample/       same files, small subset, committed
 ```
 
-Generated records carry `"synthetic": true`.
+Students are not flagged: every student, enrollment and TOOK row is generated. Prerequisites keep their
+`source` (`scraped` / `synthetic`), because there the two kinds are mixed.
 
 ## Possible extensions
 

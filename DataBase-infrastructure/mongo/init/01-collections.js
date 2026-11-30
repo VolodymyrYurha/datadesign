@@ -52,7 +52,6 @@ const schemas = {
     required: ["_id", "firstName", "lastName", "email", "matriculationNumber", "startYear"],
     properties: {
       _id: str, firstName: str, lastName: str, email: str, matriculationNumber: str, startYear: intT,
-      synthetic: { bsonType: "bool" },
       program: {
         bsonType: "object", required: ["programId"],
         properties: { programId: str, name: str, startYear: intT, status: { enum: ["active", "graduated"] } },
