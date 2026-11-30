@@ -21,8 +21,12 @@ public record Course(
         List<ProgramLink> programs,
         List<CourseRef> prerequisites) {
 
-    /** A professor teaching the course, with their role ({@code director} / {@code assistant}). */
-    public record Teacher(String professorId, String name, String role) {
+    /**
+     * A professor teaching the course, with their role ({@code director} / {@code assistant}).
+     * {@code position} (e.g. "Full Professor") is only filled on the details query, which joins the professors
+     * collection ({@code $lookup}); in lists it is null.
+     */
+    public record Teacher(String professorId, String name, String role, String position) {
     }
 
     /**

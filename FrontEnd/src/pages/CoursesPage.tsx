@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import type { Course, CourseDetails, Page, Program } from '../api/types'
 import { CourseChain, chainSummary } from '../components/CourseChain'
 import { GradeChart, medianGrade } from '../components/GradeChart'
+import { PositionBadge } from '../components/PositionBadge'
 import {
   formatEcts,
   includeTone,
@@ -317,6 +318,7 @@ function CourseBody({ d, full = false }: { d: CourseDetails; full?: boolean }) {
                 <Link to={entityPath('professors', p.professorId)} className="flex-1 hover:text-brand-700 hover:underline">
                   {p.name}
                 </Link>
+                <PositionBadge position={p.position} />
                 <Badge tone={roleTone(p.role)}>{p.role}</Badge>
               </li>
             ))}

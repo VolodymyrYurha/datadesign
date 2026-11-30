@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { Page, Professor } from '../api/types'
+import { PositionBadge, SeniorityScale } from '../components/PositionBadge'
 import { roleTone } from '../format'
 import { useApi, useDebounced } from '../hooks/useApi'
 import { usePersistentState } from '../hooks/usePersistentState'
@@ -13,7 +14,8 @@ import {
   ALL_ROWS,
   DEFAULT_PAGE_SIZE,
   EntityPage,
-  InfoGrid,
+  FactGrid,
+  InfoHint,
   Modal,
   PageHeader,
   Pagination,
@@ -42,11 +44,7 @@ const columns: Column<Professor>[] = [
   {
     header: 'Position',
     sortKey: 'position',
-    cell: (p) => (
-      <span className="block max-w-md truncate text-muted" title={p.position ?? ''}>
-        {p.position || '-'}
-      </span>
-    ),
+    cell: (p) => <PositionBadge position={p.position} />,
   },
   { header: 'Courses', sortKey: 'courses', align: 'right', cell: (p) => p.courses.length },
 ]
@@ -91,6 +89,12 @@ export function ProfessorsPage() {
           <>
             <DbBadge db="mongodb" />
             <span>{result ? `${result.total} found` : 'Loading…'}</span>
+            <InfoHint title="Position colors">
+              Positions are colored by seniority, from cold to hot. Sorting by Position follows the same ladder.
+              <span className="mt-2 block">
+                <SeniorityScale />
+              </span>
+            </InfoHint>
           </>
         }
         actions={
@@ -178,29 +182,25 @@ function ProfessorBody({ p }: { p: Professor }) {
   return (
     <>
       <Section title="Details">
-        <InfoGrid
+        <FactGrid
           items={[
             ['First name', p.firstName],
             ['Last name', p.lastName],
-            ['Position', p.position || '-'],
-            ['ID', <span className="font-mono text-xs">{p.id}</span>],
+            ['Position', <PositionBadge position={p.position} />],
+            ['Courses', p.courses.length],
+            ['Professor ID', <span className="font-mono text-xs">{p.id}</span>],
+            [
+              'Link',
+              p.profileUrl ? (
+                <a href={p.profileUrl} target="_blank" rel="noreferrer" className="font-medium text-brand-700 hover:underline">
+                  USI profile ↗
+                </a>
+              ) : (
+                '-'
+              ),
+            ],
           ]}
         />
-      </Section>
-
-      <Section title="Links">
-        {p.profileUrl ? (
-          <a
-            href={p.profileUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1 font-medium text-brand-700 hover:underline"
-          >
-            USI profile ↗
-          </a>
-        ) : (
-          <span className="text-muted">No links yet</span>
-        )}
       </Section>
 
       <Section title={`Teaches (${p.courses.length})`}>

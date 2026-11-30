@@ -30,7 +30,8 @@ class MongoCourseRepositoryTest {
             "professors", List.of(Map.of("professorId", "prof:1", "name", "Marco Brambilla", "role", "director")),
             "programs", List.of(Map.of("programId", "program:54", "name", "MSc AI", "type", "elective", "studyYear", 1)),
             "prerequisites", List.of(Map.of("courseId", "course:2", "title", "Databases")),
-            "_programDocs", List.of(Map.of("_id", "program:54", "level", "master")));
+            "_programDocs", List.of(Map.of("_id", "program:54", "level", "master")),
+            "_professorDocs", List.of(Map.of("_id", "prof:1", "position", "Full Professor")));
 
     private String pipelineFor(CourseFilter filter, SortRequest sort) {
         when(mongo.aggregate(eq("courses"), anyString())).thenReturn(List.of());
@@ -47,7 +48,7 @@ class MongoCourseRepositoryTest {
         Course c = repo.findById("course:1").orElseThrow();
 
         assertThat(c.title()).isEqualTo("Data Design and Modeling");
-        assertThat(c.professors()).containsExactly(new Course.Teacher("prof:1", "Marco Brambilla", "director"));
+        assertThat(c.professors()).containsExactly(new Course.Teacher("prof:1", "Marco Brambilla", "director", "Full Professor"));
         assertThat(c.programs()).containsExactly(new Course.ProgramLink("program:54", "MSc AI", "master", "elective", 1));
         assertThat(c.prerequisites()).containsExactly(new Course.CourseRef("course:2", "Databases"));
     }
@@ -60,7 +61,7 @@ class MongoCourseRepositoryTest {
         assertThat(repo.findById("course:1")).isEmpty();
 
         verify(mongo).aggregate(eq("courses"), pipeline.capture());
-        assertThat(pipeline.getValue()).contains("\"$lookup\"", "\"from\": \"programs\"", "\"_id\": \"course:1\"");
+        assertThat(pipeline.getValue()).contains("\"$lookup\"", "\"from\": \"programs\"", "\"from\": \"professors\"", "\"_id\": \"course:1\"");
     }
 
     @Test
