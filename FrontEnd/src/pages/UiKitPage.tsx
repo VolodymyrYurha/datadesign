@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { PositionBadge } from '../components/PositionBadge'
 import {
   Alert,
   Badge,
@@ -7,11 +8,13 @@ import {
   DataTable,
   DbBadge,
   DetailsPanel,
+  FilterChips,
   Input,
   Modal,
   PageHeader,
   SearchInput,
   Section,
+  Select,
   StatCard,
   Tabs,
   type Column,
@@ -44,6 +47,8 @@ export function UiKitPage() {
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState<string | null>('c1')
   const [modal, setModal] = useState(false)
+  const [chip, setChip] = useState<'all' | 'fall' | 'spring'>('all')
+  const [program, setProgram] = useState('')
 
   return (
     <section className="space-y-8">
@@ -103,6 +108,40 @@ export function UiKitPage() {
         />
       </Block>
 
+      <Block title="Filters: chips + select">
+        <div className="flex flex-wrap items-center gap-3">
+          <FilterChips
+            value={chip}
+            onChange={setChip}
+            options={[
+              { key: 'all', label: 'All semesters' },
+              { key: 'fall', label: '❄️ Fall' },
+              { key: 'spring', label: '☀️ Spring' },
+            ]}
+          />
+          <Select
+            className="w-72"
+            label="Program"
+            value={program}
+            onChange={setProgram}
+            options={[
+              { value: '', label: 'All programs' },
+              { value: 'p1', label: 'MSc in Artificial Intelligence' },
+            ]}
+          />
+          <Badge tone="danger">compulsory</Badge>
+          <Badge tone="brand">elective</Badge>
+        </div>
+      </Block>
+
+      <Block title="Position badges (seniority, cold to hot)">
+        <div className="flex flex-wrap gap-2">
+          {['Ph.D. Student', 'Post-doc', 'Lecturer', 'Adjunct Professor', 'Assistant Professor', 'Associate Professor', 'Full Professor', ''].map((p) => (
+            <PositionBadge key={p} position={p} />
+          ))}
+        </div>
+      </Block>
+
       <Block title="Cards">
         <div className="grid gap-4 sm:grid-cols-3">
           <StatCard label="Courses" value={142} hint="Faculty of Informatics" badge={<DbBadge db="mongodb" />} />
@@ -136,7 +175,7 @@ export function UiKitPage() {
         </div>
       </Block>
 
-      <Modal open={modal} title="Course details" onClose={() => setModal(false)}>
+      <Modal open={modal} title="Course details" onClose={() => setModal(false)} onExpand={() => setModal(false)}>
         Modals are for focused reads (e.g. a full query or a student's transcript). Escape or the backdrop closes them.
       </Modal>
     </section>

@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react'
 import { cx } from './cx'
+import { Icons } from './icons'
 
 /** Right-hand details card next to a table (the "open a row" pattern). */
 export function DetailsPanel({
@@ -36,13 +37,30 @@ export function DetailsPanel({
   )
 }
 
-/** Labelled group inside a details panel or modal. */
-export function Section({ title, children }: { title: string; children: ReactNode }) {
+/** Labelled group inside a details panel or modal. `badge` goes next to the title (e.g. the DB that answered). */
+export function Section({ title, badge, children }: { title: string; badge?: ReactNode; children: ReactNode }) {
   return (
     <section>
-      <h3 className="mb-1.5 text-xs font-semibold tracking-wide text-muted uppercase">{title}</h3>
+      <h3 className="mb-1.5 flex items-center gap-2 text-xs font-semibold tracking-wide text-muted uppercase">
+        {title}
+        {badge && <span className="normal-case tracking-normal">{badge}</span>}
+      </h3>
       {children}
     </section>
+  )
+}
+
+/** Facts in columns, label above value (the "Details" block of the course modal). */
+export function FactGrid({ items, columns = 3 }: { items: Array<[label: string, value: ReactNode]>; columns?: 2 | 3 }) {
+  return (
+    <dl className={cx('grid gap-x-6 gap-y-3', columns === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2')}>
+      {items.map(([label, value]) => (
+        <div key={label} className="min-w-0">
+          <dt className="text-xs text-muted">{label}</dt>
+          <dd className="mt-0.5 break-words">{value ?? '-'}</dd>
+        </div>
+      ))}
+    </dl>
   )
 }
 
@@ -72,6 +90,7 @@ export function Modal({
   size = 'md',
   footer,
   onClose,
+  onExpand,
   children,
 }: {
   open: boolean
@@ -81,6 +100,8 @@ export function Modal({
   size?: 'md' | 'lg'
   footer?: ReactNode
   onClose: () => void
+  /** Shows an "Open as page" button (like Notion's peek view) that calls this. */
+  onExpand?: () => void
   children: ReactNode
 }) {
   useEffect(() => {
@@ -107,7 +128,17 @@ export function Modal({
             <h2 className="text-lg font-semibold">{title}</h2>
             {subtitle && <p className="text-sm text-muted">{subtitle}</p>}
           </div>
-          {badge}
+          {badge && <div className="flex items-center gap-1.5">{badge}</div>}
+          {onExpand && (
+            <button
+              aria-label="Open as page"
+              title="Open as page"
+              onClick={onExpand}
+              className="grid size-7 place-items-center rounded-control text-muted hover:bg-brand-50 hover:text-brand-700"
+            >
+              <Icons.expand className="size-4" />
+            </button>
+          )}
           <button aria-label="Close" onClick={onClose} className="text-xl leading-none text-muted hover:text-ink">
             ×
           </button>

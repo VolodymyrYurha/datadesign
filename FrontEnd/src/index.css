@@ -42,6 +42,22 @@
   --color-warning: #b45309;
   --color-warning-soft: #fffbeb;
 
+  /* Seniority heat scale for position badges: 1 = cold (PhD student) ... 7 = hot (full professor). */
+  --color-heat-1: #075985;
+  --color-heat-1-soft: #e0f2fe;
+  --color-heat-2: #115e59;
+  --color-heat-2-soft: #ccfbf1;
+  --color-heat-3: #3f6212;
+  --color-heat-3-soft: #ecfccb;
+  --color-heat-4: #854d0e;
+  --color-heat-4-soft: #fef9c3;
+  --color-heat-5: #92400e;
+  --color-heat-5-soft: #fde68a;
+  --color-heat-6: #9a3412;
+  --color-heat-6-soft: #fed7aa;
+  --color-heat-7: #991b1b;
+  --color-heat-7-soft: #fecaca;
+
   /* Code block in the query inspector */
   --color-code-bg: #f1f5fb;
   --color-code-ink: #1e293b;

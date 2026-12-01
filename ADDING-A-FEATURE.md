@@ -87,6 +87,29 @@ List endpoints return one page, not everything:
 - Frontend: give a `Column` a `sortKey` and pass `sort` / `onSortChange` to `DataTable`; the header becomes a toggle.
   Sorting is server-side, so it is correct across pages.
 
+## Routing: list, modal and full page
+
+The URL is the state (`FrontEnd/src/router.tsx`, a tiny router with no dependency, like Blazor routing):
+
+- `/courses` is the list. Clicking a row adds `?open=35265626`, which opens the details modal, so Back closes it.
+- The modal's "Open as page" button (expand icon) goes to `/courses/35265626`, the same content as a page.
+- Links inside the details (a professor, a prerequisite) go to that entity's page, so you can walk
+  professor -> course -> prerequisite -> back with the browser buttons.
+- In URLs the id prefix is dropped (`course:35265626` -> `/courses/35265626`); `routes.ts` converts both ways.
+- A page registers its full-page view as `detail` in `pages` in `App.tsx`.
+
+## A Neo4j repository: the courses example
+
+`dal/neo4j/Neo4jCourseGraphRepository` is the template for Cypher queries:
+
+- The query is a constant string; every value is a `$parameter` (`Map.of("id", courseId)`), never concatenated.
+  Like `SqlParameter` instead of string building.
+- It goes through `Neo4jService.query(...)`, so it gets the same timing, logging and inspector entry as Mongo.
+- Results come back as `Map`s keyed by the `RETURN` aliases; map them to a domain record.
+
+`application/course/CourseService.details` shows the polyglot part: one request reads the record from MongoDB and the
+prerequisite graph from Neo4j, and the inspector shows all four queries under that one request.
+
 ## Tests
 
 - `MongoProfessorRepositoryTest`: `MongoService` mocked with Mockito (like Moq): checks the mapping and that

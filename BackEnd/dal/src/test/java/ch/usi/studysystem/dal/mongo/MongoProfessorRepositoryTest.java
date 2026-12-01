@@ -102,4 +102,15 @@ class MongoProfessorRepositoryTest {
         assertThat(MongoProfessorRepository.sortStage(SortRequest.of("Position", "asc"))).startsWith("{ \"_sortPosition\": 1");
         assertThat(MongoProfessorRepository.sortStage(SortRequest.of("$where", "desc"))).startsWith("{ \"_sortName\": -1");
     }
+
+    @Test
+    void positionSortUsesSeniorityLadder() {
+        when(mongo.aggregate(eq("professors"), anyString())).thenReturn(List.of());
+        ArgumentCaptor<String> pipeline = ArgumentCaptor.forClass(String.class);
+
+        repo.search(null, PageRequest.of(null, null), SortRequest.of("position", "desc"));
+
+        verify(mongo).aggregate(eq("professors"), pipeline.capture());
+        assertThat(pipeline.getValue()).contains("\"$switch\"", "\"then\": 7", "{ \"_sortPosition\": -1");
+    }
 }
