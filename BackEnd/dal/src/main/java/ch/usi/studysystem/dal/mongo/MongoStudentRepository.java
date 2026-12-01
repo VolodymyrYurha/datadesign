@@ -53,7 +53,7 @@ public class MongoStudentRepository implements StudentRepository {
                   "_passed":   { "$filter": { "input": %1$s, "cond": { "$eq": [ "$$this.status", "passed" ] } } },
                   "_failed":   { "$filter": { "input": %1$s, "cond": { "$eq": [ "$$this.status", "failed" ] } } },
                   "_enrolled": { "$filter": { "input": %1$s, "cond": { "$eq": [ "$$this.status", "enrolled" ] } } },
-                  "_sortName": { "$concat": [ { "$toLower": "$lastName" }, " ", { "$toLower": "$firstName" } ] },
+                  "_sortName": { "$toLower": { "$concat": [ { "$ifNull": [ "$firstName", "" ] }, " ", { "$ifNull": [ "$lastName", "" ] } ] } },
                   "_fullName": { "$concat": [ "$firstName", " ", "$lastName" ] } } },
               { "$addFields": {
                   "programId": "$program.programId",
