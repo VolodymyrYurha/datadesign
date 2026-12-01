@@ -142,9 +142,9 @@ def main(argv=None):
                 break
         sid = f"student:{n}"
         students.append({"id": sid, "firstName": first, "lastName": last, "email": email,
-                         "matriculationNumber": matr, "startYear": start_year, "synthetic": True})
+                         "matriculationNumber": matr, "startYear": start_year})
         enrollments.append({"studentId": sid, "programId": pid, "startYear": start_year,
-                            "status": "graduated" if graduated else "active", "synthetic": True})
+                            "status": "graduated" if graduated else "active"})
 
         passed = set()
         for y in range(1, last_year + 1):
@@ -165,13 +165,13 @@ def main(argv=None):
                 label = f"{ay + 1}-spring" if sem == "spring" else f"{ay}-fall"
                 if in_progress:
                     took.append({"studentId": sid, "courseId": cid, "semester": label,
-                                 "status": "enrolled", "grade": None, "synthetic": True})
+                                 "status": "enrolled", "grade": None})
                     continue
                 grade, status = make_grade(rng, force_pass=graduated)
                 if status == "passed":
                     passed.add(cid)
                 took.append({"studentId": sid, "courseId": cid, "semester": label,
-                             "status": status, "grade": grade, "synthetic": True})
+                             "status": status, "grade": grade})
 
     out = src
     print("students       ", write_jsonl(out / "students.jsonl", students))

@@ -41,9 +41,11 @@ def crawl_listing(start_url, max_pages=40):
             if old is None:
                 entries[e["id"]] = e
             else:
-                for k in ("semester", "academicYear"):
+                for k in ("semester", "academicYear", "type"):
                     if old.get(k) is None and e.get(k) is not None:
                         old[k] = e[k]
+                if e.get("type") == "compulsory":
+                    old["type"] = "compulsory"
         for nxt in res["pages"]:
             if nxt not in seen:
                 queue.append(nxt)
@@ -201,8 +203,11 @@ def main(argv=None):
     log.info("Programs in scope: %s", ", ".join(f"{p['name']} ({k})" for k, p in programs.items()))
 
     # 4. program course listings (current academic year) ---------------------
+    program_listings = {}
+
     for eid, prog in programs.items():
         listing = crawl_listing_any(prog["_url"].rstrip("/") + "/courses")
+        program_listings[eid] = listing
         log.info("Program %s: %d courses listed", prog["name"], len(listing))
         for cid, e in listing.items():
             add_candidate(cid, e["url"], e["semester"])
@@ -240,6 +245,43 @@ def main(argv=None):
                 or pr["studyYear"] < links[eid]["studyYear"]
             ):
                 links[eid] = pr
+        # Programme listings override course-page Core/Elective classifications.
+        for eid, listing in program_listings.items():
+            entry = listing.get(cid)
+
+            if not entry or not entry.get("type"):
+                continue
+
+            if eid in links:
+                links[eid]["type"] = entry["type"]
+            else:
+                links[eid] = {
+                    "programId": eid,
+                    "name": programs[eid]["name"],
+                    "type": entry["type"],
+                    "studyYear": 1
+                }
+
+        # Official MAISE (programme 106) Core/Elective classification.
+        core_ids = {
+            "35278803", "35278801", "35278345",
+            "35278385", "35278802", "35278346",
+            "35278386", "35278383", "35278804"
+        }
+        elective_ids = {
+            "35279058", "35278150", "35278343",
+            "35278354", "35278351", "35278376",
+            "35278358"
+        }
+
+        if cid in core_ids or cid in elective_ids:
+            links["106"] = {
+                "programId": "106",
+                "name": programs["106"]["name"],
+                "type": "compulsory" if cid in core_ids else "elective",
+                "studyYear": 1
+            }
+
         if not links:
             log.info(
                 "Keeping course outside selected programmes: %s - %s",
