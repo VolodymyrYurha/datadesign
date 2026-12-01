@@ -107,7 +107,7 @@ export interface CourseDetails {
   stats: CourseStats
 }
 
-// Mirrors domain.program.Program.
+// Mirrors domain.program.Program. The counts come from the list/details query ($size + $lookup count).
 export interface Program {
   id: string
   name: string
@@ -115,4 +115,64 @@ export interface Program {
   ects: number | null
   durationSemesters: number | null
   language: string | null
+  description: string | null // null in lists
+  courseCount: number | null
+  compulsoryCount: number | null
+  electiveCount: number | null
+  studentCount: number | null
+}
+
+// Mirrors domain.program.ProgramCourse: one course of the curriculum (MongoDB, from the courses side).
+export interface ProgramCourse {
+  courseId: string
+  title: string
+  type: 'compulsory' | 'elective'
+  studyYear: number | null
+  semester: 'fall' | 'spring' | null
+  ects: number | null
+  language: string | null
+}
+
+// Mirrors domain.program.ProgramStats (MongoDB $facet over the program's students).
+export interface ProgramStats {
+  students: number
+  active: number
+  graduated: number
+  passed: number
+  failed: number
+  averageGrade: number | null
+  grades: Array<{ grade: number; count: number }>
+  cohorts: Array<{ startYear: number; students: number }>
+}
+
+// Mirrors domain.program.ProgramGraphRepository records (Neo4j).
+export interface ProgramPrerequisite {
+  courseId: string
+  title: string
+  requiresId: string
+  requiresTitle: string
+  inProgram: boolean // false: the required course belongs to another program
+}
+
+export interface ProgramProfessor {
+  professorId: string
+  name: string
+  courses: number
+  roles: Array<'director' | 'assistant'>
+}
+
+export interface ProgramOverlap {
+  programId: string
+  name: string
+  sharedCourses: number
+}
+
+// Mirrors application.program.ProgramDetails: GET /api/programs/{id}.
+export interface ProgramDetails {
+  program: Program
+  curriculum: ProgramCourse[]
+  stats: ProgramStats
+  prerequisites: ProgramPrerequisite[]
+  professors: ProgramProfessor[]
+  overlaps: ProgramOverlap[]
 }

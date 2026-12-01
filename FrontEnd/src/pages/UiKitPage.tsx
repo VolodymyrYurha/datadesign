@@ -12,6 +12,7 @@ import {
   Input,
   Modal,
   PageHeader,
+  Icons,
   SearchInput,
   Section,
   Select,
@@ -45,6 +46,7 @@ const swatches = ['50', '100', '200', '300', '400', '500', '600', '700', '800', 
 export function UiKitPage() {
   const [tab, setTab] = useState<'courses' | 'professors' | 'students'>('courses')
   const [search, setSearch] = useState('')
+  const [inDescriptions, setInDescriptions] = useState(false)
   const [selected, setSelected] = useState<string | null>('c1')
   const [modal, setModal] = useState(false)
   const [chip, setChip] = useState<'all' | 'fall' | 'spring'>('all')
@@ -78,7 +80,19 @@ export function UiKitPage() {
 
       <Block title="Inputs">
         <div className="grid max-w-2xl gap-3 sm:grid-cols-2">
-          <SearchInput value={search} onChange={setSearch} placeholder="Search courses" />
+          <SearchInput
+            value={search}
+            onChange={setSearch}
+            placeholder="Search courses"
+            toggles={[
+              {
+                icon: <Icons.description className="size-4" />,
+                label: 'Also search descriptions',
+                active: inDescriptions,
+                onChange: setInDescriptions,
+              },
+            ]}
+          />
           <Input placeholder="Plain input" />
         </div>
       </Block>
