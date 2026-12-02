@@ -45,6 +45,14 @@ export const roleTone = (role: string | null | undefined): Tone => (role === 'di
 export const formatEcts = (ects: number | null | undefined) =>
   ects == null ? '-' : Number.isInteger(ects) ? String(ects) : String(ects)
 
+/**
+ * Program names are stored without the degree ("Informatics"), and the bachelor and master in Informatics share
+ * that name, so any list that mixes programs adds the level: "Informatics (Master)".
+ */
+export function programLabel(name: string, level: string | null | undefined): string {
+  return level ? `${name} (${level[0].toUpperCase()}${level.slice(1)})` : name
+}
+
 /** "Master", or "Bachelor / Master" when the course is in programs of both levels. */
 export function levelsLabel(levels: Array<string | null | undefined>): string {
   const unique = [...new Set(levels.filter(Boolean) as string[])].sort()

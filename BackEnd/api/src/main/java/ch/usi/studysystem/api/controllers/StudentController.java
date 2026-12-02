@@ -39,7 +39,7 @@ public class StudentController {
     public ApiResponse<Page<Student>> list(
             @Parameter(description = "Search text in the name or matriculation number, case-insensitive")
             @RequestParam(required = false) String q,
-            @Parameter(description = "Program id, e.g. program:54")
+            @Parameter(description = "Program id, e.g. program:54, or several ids separated by commas")
             @RequestParam(required = false) String program,
             @Parameter(description = "active or graduated")
             @RequestParam(required = false) String status,
@@ -47,7 +47,7 @@ public class StudentController {
             @RequestParam(defaultValue = "" + PageRequest.DEFAULT_PAGE) int page,
             @Parameter(description = "Items per page (1-100), or 0 for all")
             @RequestParam(defaultValue = "" + PageRequest.DEFAULT_SIZE) int size,
-            @Parameter(description = "Sort field: name, matriculation, program, start, ects, average or courses")
+            @Parameter(description = "Sort field: name, matriculation, level, program, start, ects, average or courses")
             @RequestParam(defaultValue = "name") String sort,
             @Parameter(description = "asc or desc")
             @RequestParam(defaultValue = "asc") String order) {

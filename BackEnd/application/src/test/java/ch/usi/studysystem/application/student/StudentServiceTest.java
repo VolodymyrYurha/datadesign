@@ -24,7 +24,7 @@ class StudentServiceTest {
     private final StudentService service = new StudentService(students, graph);
 
     private static final Student STUDENT = new Student("student:1", "Ada", "Lovelace", "ada@student.example", "24-111-222",
-            2024, "program:54", "MSc AI", "active", 120, 30.0, 12.0, 5.1, 6, 5, 0);
+            2024, "program:54", "MSc AI", "active", "master", 120, 30.0, 12.0, 5.1, 6, 5, 0);
 
     @Test
     void detailsCombinesMongoAndNeo4j() {
