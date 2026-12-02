@@ -28,7 +28,7 @@ class MongoProgramRepositoryTest {
     private final MongoProgramRepository repo = new MongoProgramRepository(mongo);
 
     private static final Map<String, Object> DOC = Map.of(
-            "_id", "program:54", "name", "Master of Science in Artificial Intelligence", "level", "master",
+            "_id", "program:54", "name", "Artificial Intelligence", "level", "master",
             "ects", 120, "durationSemesters", 4, "language", "en",
             "courseCount", 38, "compulsoryCount", 22, "electiveCount", 16, "studentCount", 142);
 

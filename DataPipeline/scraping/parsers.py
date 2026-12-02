@@ -58,6 +58,17 @@ def norm_program_name(name):
     return norm(display_program_name(name))
 
 
+DEGREE_PREFIX_RE = re.compile(r"^(?:bachelor|master)(?:\s+of\s+(?:science|arts))?(?:\s+(?:in|of))?\s+", re.I)
+
+
+def strip_degree_prefix(name):
+    """"Master of Science in Informatics" -> "Informatics". The degree lives in the separate `level` field.
+    Only used for the stored name: matching inside the scraper keeps the full name, because the
+    bachelor and master in Informatics would otherwise collapse to the same key."""
+    short = DEGREE_PREFIX_RE.sub("", name or "", count=1).strip()
+    return short or clean(name)
+
+
 def heading_key(line):
     return clean(line).lower().rstrip(":").strip()
 

@@ -1,7 +1,8 @@
 package ch.usi.studysystem.domain.program;
 
 /**
- * A study program of the faculty, e.g. "Master of Science in Artificial Intelligence".
+ * A study program of the faculty, e.g. "Artificial Intelligence". The name has no degree
+ * prefix; {@code level} says bachelor or master (both Informatics programs are named "Informatics").
  *
  * <p>The counts are computed by the list query ({@code $size} of the embedded course list and a {@code $lookup}
  * count into {@code students}). {@code description} is only filled on the details query; in lists it is null.

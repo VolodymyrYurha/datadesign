@@ -344,7 +344,7 @@ def main(argv=None):
         profs_out.append({"id": f"prof:{pid}", "firstName": rec["firstName"], "lastName": rec["lastName"],
                           "position": rec["position"], "profileUrl": rec["profileUrl"]})
 
-    programs_out = [{"id": f"program:{eid}", "name": p["name"], "level": p["level"], "ects": p["ects"],
+    programs_out = [{"id": f"program:{eid}", "name": P.strip_degree_prefix(p["name"]), "level": p["level"], "ects": p["ects"],
                      "durationSemesters": p["durationSemesters"], "language": p["language"],
                      "description": p["description"]} for eid, p in sorted(programs.items(), key=lambda kv: int(kv[0]))]
 
