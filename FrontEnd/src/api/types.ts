@@ -291,3 +291,59 @@ export interface StudentDetails {
   classmates: Classmate[]
   eligible: EligibleCourse[]
 }
+
+// Mirrors domain.logs.* (Elasticsearch `query-logs`): one document per HTTP request, its DB calls as spans.
+export interface LogSpan {
+  spanIndex: number
+  db: Db
+  operation: string | null
+  language: 'cypher' | 'mongo' | 'es-dsl' | null
+  query: string | null
+  params: Record<string, unknown>
+  durationMs: number
+  rows: number | null
+  error: string | null
+  startedAt: string | null
+}
+
+export interface RequestLog {
+  traceId: string
+  timestamp: string | null
+  method: string | null
+  path: string | null
+  route: string | null
+  query: string | null
+  status: number
+  durationMs: number
+  outcome: 'success' | 'client_error' | 'server_error'
+  dbs: Db[]
+  spanCount: number
+  dbDurationMs: number
+  userId: string | null
+  userRole: string | null
+  errorType: string | null
+  errorMessage: string | null
+  appVersion: string | null
+  /** JSON bodies, cut at 16 KB; null in list results and when there was none. */
+  requestBody: string | null
+  responseBody: string | null
+  /** Empty in list results; GET /api/logs/{traceId} loads them. */
+  spans: LogSpan[]
+}
+
+export interface LogStatsBucket {
+  start: string
+  count: number
+  clientErrors: number // 4xx
+  serverErrors: number // 5xx
+}
+
+export interface LogStats {
+  requests: number
+  p95Ms: number
+  errorRate: number // 0..1
+  dbCalls: number
+  slowestMs: number
+  bucketMinutes: number
+  buckets: LogStatsBucket[]
+}

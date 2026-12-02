@@ -95,6 +95,17 @@ export const Icons = {
       <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
     </Svg>
   ),
+  /** A list with bullets: the Logs page. */
+  logs: (p: IconProps) => (
+    <Svg {...p}>
+      <path d="M9 6h12" />
+      <path d="M9 12h12" />
+      <path d="M9 18h12" />
+      <circle cx="4.5" cy="6" r="1" />
+      <circle cx="4.5" cy="12" r="1" />
+      <circle cx="4.5" cy="18" r="1" />
+    </Svg>
+  ),
   uikit: (p: IconProps) => (
     <Svg {...p}>
       <rect x="3" y="3" width="7" height="7" rx="1" />

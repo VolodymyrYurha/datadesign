@@ -18,11 +18,11 @@ import {
   FilterChips,
   InfoHint,
   Modal,
+  MultiSelect,
   PageHeader,
   Pagination,
   SearchInput,
   Section,
-  Select,
   type Column,
   type OutlineItem,
   type SortState,
@@ -109,7 +109,8 @@ export function StudentsPage() {
   const location = useLocation()
   const [query, setQuery] = useState('')
   const [status, setStatus] = usePersistentState<StatusFilter>('students.status', 'all')
-  const [program, setProgram] = usePersistentState('students.program', '')
+  // Each entry is one dropdown option: the ids of one program name joined by commas (see programOptions).
+  const [programGroups, setProgramGroups] = usePersistentState<string[]>('students.programGroups', [])
   const [page, setPage] = useState(1)
   const [size, setSize] = usePersistentState('students.pageSize', DEFAULT_PAGE_SIZE)
   const [sort, setSort] = usePersistentState<SortState>('students.sort', DEFAULT_SORT)
@@ -121,7 +122,7 @@ export function StudentsPage() {
   const params = new URLSearchParams({ page: String(page), size: String(size), sort: sort.key, order: sort.dir })
   if (q) params.set('q', q)
   if (status !== 'all') params.set('status', status)
-  if (program) params.set('program', program)
+  if (programGroups.length) params.set('program', programGroups.join(','))
   const list = useApi<Page<Student>>(`/api/students?${params}`)
   const programs = useApi<Page<Program>>('/api/programs?size=0')
   const result = list.data
@@ -163,15 +164,13 @@ export function StudentsPage() {
             { key: 'graduated', label: 'Graduated' },
           ]}
         />
-        <Select
+        <MultiSelect
           label="Program"
+          allLabel="All programs"
           className="max-w-lg"
-          value={program}
-          onChange={refilter(setProgram)}
-          options={[
-            { value: '', label: 'All programs' },
-            ...programOptions(programs.data?.items ?? []),
-          ]}
+          values={programGroups}
+          onChange={refilter(setProgramGroups)}
+          options={programOptions(programs.data?.items ?? [])}
         />
       </div>
 

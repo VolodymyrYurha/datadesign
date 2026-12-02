@@ -7,7 +7,10 @@ import { IconButton } from '../ui'
  *
  * - Layout: a small force simulation (nodes push each other away, edges pull like springs, the focus is pinned
  *   in the middle). It runs once per data change, synchronously, so there is no jitter on screen.
- * - Click a node to select it, double-click to make it the new focus. Drag a node to move it.
+ * - Click a node to select it, double-click to make it the new focus.
+ * - Drag a node and its neighbours follow ("magnetic" drag, like the Neo4j Browser or d3-force): while dragging, the
+ *   same forces run live, one tick per frame, and cool down after the release. A dropped node stays pinned where it
+ *   was put; the focus is pinned in the middle. Pins are cleared when the layout is recomputed.
  * - Drag the background to pan, mouse wheel or the +/- buttons to zoom, the expand button fits the graph.
  */
 
@@ -41,6 +44,128 @@ function sizeOf(n: GraphNode, focusId: string): Size {
 
 // ---------- Layout ----------
 
+/** Positions, velocities and links as flat arrays, shared by the one-off layout and the live drag simulation. */
+interface Sim {
+  n: number
+  ids: string[]
+  index: Map<string, number>
+  xs: Float64Array
+  ys: Float64Array
+  vx: Float64Array
+  vy: Float64Array
+  dx: Float64Array
+  dy: Float64Array
+  ws: Float64Array
+  hs: Float64Array
+  links: (readonly [number, number])[]
+  /** 1 = the node does not move (focus, the node being dragged, dropped nodes). */
+  fixed: Uint8Array
+}
+
+function createSim(
+  ids: string[],
+  edges: GraphEdge[],
+  sizes: Map<string, Size>,
+  pos: Map<string, Pos>,
+  pinned: Set<string>,
+): Sim {
+  const n = ids.length
+  const index = new Map(ids.map((id, i) => [id, i]))
+  const sim: Sim = {
+    n,
+    ids,
+    index,
+    xs: Float64Array.from(ids, (id) => pos.get(id)?.x ?? 0),
+    ys: Float64Array.from(ids, (id) => pos.get(id)?.y ?? 0),
+    vx: new Float64Array(n),
+    vy: new Float64Array(n),
+    dx: new Float64Array(n),
+    dy: new Float64Array(n),
+    ws: Float64Array.from(ids, (id) => sizes.get(id)?.w ?? 20),
+    hs: Float64Array.from(ids, (id) => sizes.get(id)?.h ?? 20),
+    links: edges
+      .map((e) => [index.get(e.from), index.get(e.to)] as const)
+      .filter((l): l is readonly [number, number] => l[0] != null && l[1] != null && l[0] !== l[1]),
+    fixed: Uint8Array.from(ids, (id) => (pinned.has(id) ? 1 : 0)),
+  }
+  return sim
+}
+
+/** One round of forces into sim.dx / sim.dy: repulsion + overlap push, springs along edges, weak gravity. */
+function forces(sim: Sim) {
+  const { n, xs, ys, ws, hs, dx, dy } = sim
+  dx.fill(0)
+  dy.fill(0)
+  // Repulsion between every pair (n is at most a few hundred) plus a push when two boxes overlap.
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      let ddx = xs[i] - xs[j]
+      let ddy = ys[i] - ys[j]
+      if (ddx === 0 && ddy === 0) {
+        ddx = Math.random() - 0.5
+        ddy = Math.random() - 0.5
+      }
+      const d2 = Math.max(ddx * ddx + ddy * ddy, 25)
+      const f = 26000 / d2
+      const d = Math.sqrt(d2)
+      let fx = (ddx / d) * f
+      let fy = (ddy / d) * f
+      const ox = (ws[i] + ws[j]) / 2 + 10 - Math.abs(ddx)
+      const oy = (hs[i] + hs[j]) / 2 + 10 - Math.abs(ddy)
+      if (ox > 0 && oy > 0) {
+        if (ox / (ws[i] + ws[j]) < oy / (hs[i] + hs[j])) fx += Math.sign(ddx || 1) * ox * 0.9
+        else fy += Math.sign(ddy || 1) * oy * 0.9
+      }
+      dx[i] += fx
+      dy[i] += fy
+      dx[j] -= fx
+      dy[j] -= fy
+    }
+  }
+  // Springs along edges, a bit longer for wide labels.
+  for (const [a, b] of sim.links) {
+    const ddx = xs[b] - xs[a]
+    const ddy = ys[b] - ys[a]
+    const d = Math.sqrt(ddx * ddx + ddy * ddy) || 1
+    const rest = 70 + (ws[a] + ws[b]) / 4
+    const f = (d - rest) * 0.06
+    dx[a] += (ddx / d) * f
+    dy[a] += (ddy / d) * f
+    dx[b] -= (ddx / d) * f
+    dy[b] -= (ddy / d) * f
+  }
+  // Gravity keeps unconnected parts from drifting away.
+  for (let i = 0; i < n; i++) {
+    dx[i] -= xs[i] * 0.005
+    dy[i] -= ys[i] * 0.007
+  }
+}
+
+/** Live simulation settings (d3-force style: alpha is the "temperature", velocity decays every tick). */
+const LIVE = { dragAlpha: 0.5, decay: 0.03, stopBelow: 0.01, friction: 0.6, maxSpeed: 25 }
+
+/** One animation frame of the live simulation: velocity integration, so motion is smooth and settles. */
+function liveTick(sim: Sim, alpha: number) {
+  forces(sim)
+  const { n, xs, ys, vx, vy, dx, dy, fixed } = sim
+  for (let i = 0; i < n; i++) {
+    if (fixed[i]) {
+      vx[i] = 0
+      vy[i] = 0
+      continue
+    }
+    vx[i] = (vx[i] + dx[i] * alpha) * LIVE.friction
+    vy[i] = (vy[i] + dy[i] * alpha) * LIVE.friction
+    const speed = Math.sqrt(vx[i] * vx[i] + vy[i] * vy[i])
+    if (speed > LIVE.maxSpeed) {
+      vx[i] *= LIVE.maxSpeed / speed
+      vy[i] *= LIVE.maxSpeed / speed
+    }
+    xs[i] += vx[i]
+    ys[i] += vy[i]
+  }
+}
+
 function layout(
   nodes: GraphNode[],
   edges: GraphEdge[],
@@ -50,7 +175,6 @@ function layout(
 ) {
   const pos = new Map<string, Pos>()
   const ids = nodes.map((n) => n.id)
-  const index = new Map(ids.map((id, i) => [id, i]))
   const neighbours = new Map<string, string[]>()
   for (const e of edges) {
     neighbours.set(e.from, [...(neighbours.get(e.from) ?? []), e.to])
@@ -77,74 +201,21 @@ function layout(
     pos.set(n.id, { x: base.x + Math.cos(angle) * r, y: base.y + Math.sin(angle) * r })
   }
 
-  const n = ids.length
-  const xs = ids.map((id) => pos.get(id)!.x)
-  const ys = ids.map((id) => pos.get(id)!.y)
-  const ws = ids.map((id) => sizes.get(id)!.w)
-  const hs = ids.map((id) => sizes.get(id)!.h)
-  const links = edges
-    .map((e) => [index.get(e.from), index.get(e.to)] as const)
-    .filter((l): l is readonly [number, number] => l[0] != null && l[1] != null && l[0] !== l[1])
-  const focus = index.get(focusId)
-  const iterations = n > 250 ? 160 : 300
-  const dx = new Float64Array(n)
-  const dy = new Float64Array(n)
-
+  const sim = createSim(ids, edges, sizes, pos, new Set([focusId]))
+  const iterations = sim.n > 250 ? 160 : 300
   for (let it = 0; it < iterations; it++) {
     const alpha = 1 - it / iterations
-    dx.fill(0)
-    dy.fill(0)
-    // Repulsion between every pair (n is at most a few hundred) plus a push when two boxes overlap.
-    for (let i = 0; i < n; i++) {
-      for (let j = i + 1; j < n; j++) {
-        let ddx = xs[i] - xs[j]
-        let ddy = ys[i] - ys[j]
-        if (ddx === 0 && ddy === 0) {
-          ddx = Math.random() - 0.5
-          ddy = Math.random() - 0.5
-        }
-        const d2 = Math.max(ddx * ddx + ddy * ddy, 25)
-        const f = 26000 / d2
-        const d = Math.sqrt(d2)
-        let fx = (ddx / d) * f
-        let fy = (ddy / d) * f
-        const ox = (ws[i] + ws[j]) / 2 + 10 - Math.abs(ddx)
-        const oy = (hs[i] + hs[j]) / 2 + 10 - Math.abs(ddy)
-        if (ox > 0 && oy > 0) {
-          if (ox / (ws[i] + ws[j]) < oy / (hs[i] + hs[j])) fx += Math.sign(ddx || 1) * ox * 0.9
-          else fy += Math.sign(ddy || 1) * oy * 0.9
-        }
-        dx[i] += fx
-        dy[i] += fy
-        dx[j] -= fx
-        dy[j] -= fy
-      }
-    }
-    // Springs along edges, a bit longer for wide labels.
-    for (const [a, b] of links) {
-      const ddx = xs[b] - xs[a]
-      const ddy = ys[b] - ys[a]
-      const d = Math.sqrt(ddx * ddx + ddy * ddy) || 1
-      const rest = 70 + (ws[a] + ws[b]) / 4
-      const f = (d - rest) * 0.06
-      dx[a] += (ddx / d) * f
-      dy[a] += (ddy / d) * f
-      dx[b] -= (ddx / d) * f
-      dy[b] -= (ddy / d) * f
-    }
+    forces(sim)
     const maxStep = 4 + 36 * alpha
-    for (let i = 0; i < n; i++) {
-      if (i === focus) continue
-      // Gravity keeps unconnected parts from drifting away.
-      dx[i] -= xs[i] * 0.005
-      dy[i] -= ys[i] * 0.007
-      const len = Math.sqrt(dx[i] * dx[i] + dy[i] * dy[i])
+    for (let i = 0; i < sim.n; i++) {
+      if (sim.fixed[i]) continue
+      const len = Math.sqrt(sim.dx[i] * sim.dx[i] + sim.dy[i] * sim.dy[i])
       const s = len > maxStep ? maxStep / len : 1
-      xs[i] += dx[i] * s
-      ys[i] += dy[i] * s
+      sim.xs[i] += sim.dx[i] * s
+      sim.ys[i] += sim.dy[i] * s
     }
   }
-  ids.forEach((id, i) => pos.set(id, { x: xs[i], y: ys[i] }))
+  ids.forEach((id, i) => pos.set(id, { x: sim.xs[i], y: sim.ys[i] }))
   return pos
 }
 
@@ -230,6 +301,8 @@ export function GraphCanvas({
     const prev = positions.current
     // A new focus re-centers: forget old positions so the new focus is in the middle.
     const keep = prev.get(focusId)?.x === 0 && prev.get(focusId)?.y === 0 ? prev : new Map<string, Pos>()
+    stopLive()
+    pinned.current = new Set()
     positions.current = layout(nodes, edges, focusId, sizes, keep)
     fit()
     redraw()
@@ -280,7 +353,38 @@ export function GraphCanvas({
     return () => svg.removeEventListener('wheel', onWheel)
   }, [])
 
-  // Dragging: the background pans, a node moves. A press that hardly moves is a click.
+  // Live simulation for the magnetic drag. It lives in refs (not state): it changes every frame.
+  const pinned = useRef(new Set<string>())
+  const live = useRef<{ sim: Sim; alpha: number; frame: number } | null>(null)
+  function stopLive() {
+    if (live.current) cancelAnimationFrame(live.current.frame)
+    live.current = null
+  }
+  useEffect(() => stopLive, [])
+
+  /** Starts (or re-heats) the simulation from the current positions; returns it. */
+  function heatLive(): Sim {
+    if (!live.current) {
+      const ids = nodes.map((n) => n.id).filter((id) => positions.current.has(id))
+      const sim = createSim(ids, edges, sizes, positions.current, new Set([focusId, ...pinned.current]))
+      live.current = { sim, alpha: LIVE.dragAlpha, frame: requestAnimationFrame(step) }
+    }
+    live.current.alpha = LIVE.dragAlpha
+    return live.current.sim
+  }
+  function step() {
+    const l = live.current
+    if (!l) return
+    liveTick(l.sim, l.alpha)
+    l.sim.ids.forEach((id, i) => positions.current.set(id, { x: l.sim.xs[i], y: l.sim.ys[i] }))
+    redraw()
+    // Stay hot while a node is held; cool down after the release and stop once it has settled.
+    if (!drag.current?.id) l.alpha *= 1 - LIVE.decay
+    if (l.alpha < LIVE.stopBelow) live.current = null
+    else l.frame = requestAnimationFrame(step)
+  }
+
+  // Dragging: the background pans, a node moves (and pulls its neighbours). A press that hardly moves is a click.
   const drag = useRef<{ id: string | null; sx: number; sy: number; ox: number; oy: number; moved: boolean } | null>(
     null,
   )
@@ -298,7 +402,14 @@ export function GraphCanvas({
     if (!d.moved && Math.abs(mx) + Math.abs(my) < 4) return
     d.moved = true
     if (d.id) {
-      positions.current.set(d.id, { x: d.ox + mx / view.k, y: d.oy + my / view.k })
+      const sim = heatLive()
+      const i = sim.index.get(d.id)
+      if (i == null) return
+      // The held node follows the pointer exactly; the simulation moves everything else.
+      sim.fixed[i] = 1
+      sim.xs[i] = d.ox + mx / view.k
+      sim.ys[i] = d.oy + my / view.k
+      positions.current.set(d.id, { x: sim.xs[i], y: sim.ys[i] })
       redraw()
     } else {
       setView((v) => ({ ...v, x: d.ox + mx, y: d.oy + my }))
@@ -308,6 +419,8 @@ export function GraphCanvas({
     const d = drag.current
     drag.current = null
     if (d?.id && !d.moved) onSelect(d.id)
+    // A dropped node stays where it was put (like the Neo4j Browser); the rest keeps settling around it.
+    if (d?.id && d.moved) pinned.current.add(d.id)
   }
 
   // Hover highlights the node's direct neighbours.

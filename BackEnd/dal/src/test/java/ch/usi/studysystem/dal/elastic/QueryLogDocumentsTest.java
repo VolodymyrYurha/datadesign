@@ -21,7 +21,7 @@ class QueryLogDocumentsTest {
             Map.of(), 30, null, "timeout", T0.plusMillis(20));
     private final RequestTrace trace = new RequestTrace("t-1", T0, "GET", "/api/courses/course:1",
             "/api/courses/{id}", "lang=en", 500, 55, "java.lang.IllegalStateException", "boom",
-            "anonymous", "public", "127.0.0.1", "curl/8", List.of(neo, mongo));
+            "anonymous", "public", "127.0.0.1", "curl/8", "{\"q\":1}", "{\"data\":null}", List.of(neo, mongo));
 
     @Test
     @SuppressWarnings("unchecked")
@@ -37,6 +37,8 @@ class QueryLogDocumentsTest {
                 .containsEntry("app", Map.of("version", "0.1.0"));
         assertThat((Map<String, Object>) doc.get("http"))
                 .containsEntry("route", "/api/courses/{id}").containsEntry("query", "lang=en");
+        assertThat((Map<String, Object>) doc.get("request")).containsEntry("body", "{\"q\":1}");
+        assertThat((Map<String, Object>) doc.get("response")).containsEntry("body", "{\"data\":null}");
         assertThat((Map<String, Object>) doc.get("error")).containsEntry("type", "java.lang.IllegalStateException");
 
         List<Map<String, Object>> spans = (List<Map<String, Object>>) doc.get("spans");

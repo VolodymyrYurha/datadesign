@@ -72,7 +72,13 @@ public class MongoCourseRepository implements CourseRepository {
             conditions.add("\"semester\": " + quote(f.semester()));
         }
         if (f.programId() != null) {
-            conditions.add("\"programs.programId\": " + quote(f.programId()));
+            // One id, or several separated by commas (courses of any of these programs).
+            List<String> ids = java.util.Arrays.stream(f.programId().split(",")).map(String::strip).filter(x -> !x.isEmpty()).toList();
+            if (ids.size() == 1) {
+                conditions.add("\"programs.programId\": " + quote(ids.get(0)));
+            } else if (ids.size() > 1) {
+                conditions.add("\"programs.programId\": { \"$in\": [ " + String.join(", ", ids.stream().map(MongoCourseRepository::quote).toList()) + " ] }");
+            }
         }
         if (f.q() != null && !f.q().isBlank()) {
             conditions.add(f.fullText()

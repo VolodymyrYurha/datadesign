@@ -6,6 +6,7 @@ import { ProfessorPage, ProfessorsPage } from "./pages/ProfessorsPage";
 import { ProgramPage, ProgramsPage } from "./pages/ProgramsPage";
 import { StudentPage, StudentsPage } from "./pages/StudentsPage";
 import { GraphPage } from "./pages/GraphPage";
+import { LogPage, LogsPage } from "./pages/LogsPage";
 import { Link, navigate, useLocation } from "./router";
 import { StatusPage } from "./pages/StatusPage";
 import { UiKitPage } from "./pages/UiKitPage";
@@ -13,7 +14,7 @@ import { IconButton, Icons, UsiLogo, cx, type IconName } from "./ui";
 
 interface PageDef {
   label: string;
-  group: "Browse" | "System";
+  group: "Browse" | "Project" | "System";
   icon: IconName;
   component: ComponentType;
   /** Full page of one item, at /<key>/<id> (the "Open as page" target of the details modal). */
@@ -56,6 +57,13 @@ const pages = {
     icon: "graph",
     component: GraphPage,
   },
+  logs: {
+    label: "Logs",
+    group: "Project",
+    icon: "logs",
+    component: LogsPage,
+    detail: LogPage,
+  },
   status: {
     label: "Status",
     group: "System",
@@ -71,7 +79,7 @@ const pages = {
 } satisfies Record<string, PageDef>;
 
 type PageKey = keyof typeof pages;
-const groups = ["Browse", "System"] as const;
+const groups = ["Browse", "Project", "System"] as const;
 const DEFAULT_PAGE: PageKey = "professors";
 const isPageKey = (k: string | undefined): k is PageKey =>
   k != null && k in pages;

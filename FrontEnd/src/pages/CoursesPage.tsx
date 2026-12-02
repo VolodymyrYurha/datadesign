@@ -32,11 +32,11 @@ import {
   Icons,
   InfoHint,
   Modal,
+  MultiSelect,
   PageHeader,
   Pagination,
   SearchInput,
   Section,
-  Select,
   type Column,
   type SortState,
 } from '../ui'
@@ -96,7 +96,7 @@ export function CoursesPage() {
   const [query, setQuery] = useState('')
   const [fullText, setFullText] = usePersistentState('courses.fullText', false)
   const [semester, setSemester] = usePersistentState<SemesterFilter>('courses.semester', 'all')
-  const [programId, setProgramId] = usePersistentState('courses.programId', '')
+  const [programIds, setProgramIds] = usePersistentState<string[]>('courses.programIds', [])
   const [page, setPage] = useState(1)
   const [size, setSize] = usePersistentState('courses.pageSize', DEFAULT_PAGE_SIZE)
   const [sort, setSort] = usePersistentState<SortState>('courses.sort', DEFAULT_SORT)
@@ -109,7 +109,7 @@ export function CoursesPage() {
   if (q) params.set('q', q)
   if (q && fullText) params.set('fullText', 'true')
   if (semester !== 'all') params.set('semester', semester)
-  if (programId) params.set('programId', programId)
+  if (programIds.length) params.set('programId', programIds.join(','))
   const list = useApi<Page<Course>>(`/api/courses?${params}`)
   const programs = useApi<Page<Program>>('/api/programs?size=0')
   const result = list.data
@@ -164,15 +164,13 @@ export function CoursesPage() {
             { key: 'spring', label: semesterLabel('spring'), title: semesterInfo('spring').hint },
           ]}
         />
-        <Select
+        <MultiSelect
           className="ml-auto w-full max-w-80"
           label="Program"
-          value={programId}
-          onChange={refilter(setProgramId)}
-          options={[
-            { value: '', label: 'All programs' },
-            ...(programs.data?.items ?? []).map((p) => ({ value: p.id, label: programLabel(p.name, p.level) })),
-          ]}
+          allLabel="All programs"
+          values={programIds}
+          onChange={refilter(setProgramIds)}
+          options={(programs.data?.items ?? []).map((p) => ({ value: p.id, label: programLabel(p.name, p.level) }))}
         />
       </div>
 

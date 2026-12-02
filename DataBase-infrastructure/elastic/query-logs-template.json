@@ -55,8 +55,23 @@
             "status": {
               "type": "short"
             },
+
             "query": {
               "type": "keyword"
+            }
+          }
+        },
+        "request": {
+          "properties": {
+            "body": {
+              "type": "text"
+            }
+          }
+        },
+        "response": {
+          "properties": {
+            "body": {
+              "type": "text"
             }
           }
         },

@@ -61,7 +61,7 @@ function CallCard({ call, defaultOpen }: { call: ApiCall; defaultOpen: boolean }
           {call.method}
         </span>
         <span className="min-w-0 flex-1 truncate font-mono text-xs" title={call.path}>
-          {call.path}
+          {call.path.replace(/^\/api(?=\/|\?|$)/, '') || '/'}
         </span>
         <Badge tone={ok ? 'success' : 'danger'}>{call.status}</Badge>
         <span className="text-xs text-muted tabular-nums">{meta.durationMs} ms</span>

@@ -42,7 +42,7 @@ public class CourseController {
             @RequestParam(defaultValue = "false") boolean fullText,
             @Parameter(description = "fall or spring")
             @RequestParam(required = false) String semester,
-            @Parameter(description = "Only courses of this program, e.g. program:54")
+            @Parameter(description = "Only courses of this program, e.g. program:54, or of any of several ids separated by commas")
             @RequestParam(required = false) String programId,
             @Parameter(description = "1-based page number")
             @RequestParam(defaultValue = "" + PageRequest.DEFAULT_PAGE) int page,
