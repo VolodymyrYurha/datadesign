@@ -30,12 +30,12 @@ const pages = {
     component: ProfessorsPage,
     detail: ProfessorPage,
   },
-  courses: {
-    label: "Courses",
+  students: {
+    label: "Students",
     group: "Browse",
-    icon: "courses",
-    component: CoursesPage,
-    detail: CoursePage,
+    icon: "students",
+    component: StudentsPage,
+    detail: StudentPage,
   },
   programs: {
     label: "Programs",
@@ -44,16 +44,16 @@ const pages = {
     component: ProgramsPage,
     detail: ProgramPage,
   },
-  students: {
-    label: "Students",
+  courses: {
+    label: "Courses",
     group: "Browse",
-    icon: "students",
-    component: StudentsPage,
-    detail: StudentPage,
+    icon: "courses",
+    component: CoursesPage,
+    detail: CoursePage,
   },
   graph: {
     label: "Graph",
-    group: "Browse",
+    group: "Project",
     icon: "graph",
     component: GraphPage,
   },
@@ -196,32 +196,26 @@ export default function App() {
 
         <div
           className={cx(
-            "flex items-center gap-2 border-t border-line py-2 text-xs text-muted",
-            navFolded ? "flex-col" : "pr-2 pl-3",
+            "flex items-center gap-1 border-t border-line py-2 text-xs text-muted",
+            navFolded ? "flex-col" : "px-2",
           )}
         >
-          {navFolded ? (
-            <a
-              href={docsUrl}
-              target="_blank"
-              rel="noreferrer"
-              title="API docs"
-              className="grid size-8 place-items-center rounded-control hover:bg-brand-50 hover:text-brand-700"
-            >
-              <Icons.external />
-            </a>
-          ) : (
-            <span className="flex-1 truncate">
-              <a
-                href={docsUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="hover:text-brand-700"
-              >
-                API docs ↗
-              </a>
-            </span>
-          )}
+          <a
+            href={docsUrl}
+            target="_blank"
+            rel="noreferrer"
+            title="API docs"
+            aria-label="API docs"
+            className={cx(
+              "flex items-center rounded-control text-sm text-slate-600 transition-colors hover:bg-slate-50 hover:text-ink",
+              navFolded
+                ? "size-8 justify-center"
+                : "min-w-0 flex-1 gap-2.5 px-2 py-1.5",
+            )}
+          >
+            <Icons.external className="size-[18px] shrink-0 text-muted" />
+            {!navFolded && <span className="truncate">API docs</span>}
+          </a>
           <IconButton
             icon={navFolded ? "foldRight" : "foldLeft"}
             label={navFolded ? "Expand sidebar" : "Collapse sidebar"}
