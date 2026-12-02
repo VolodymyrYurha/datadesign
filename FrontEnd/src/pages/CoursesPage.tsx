@@ -10,6 +10,7 @@ import {
   languageInfo,
   languageLabel,
   levelsLabel,
+  programLabel,
   roleTone,
   semesterInfo,
   semesterLabel,
@@ -170,7 +171,7 @@ export function CoursesPage() {
           onChange={refilter(setProgramId)}
           options={[
             { value: '', label: 'All programs' },
-            ...(programs.data?.items ?? []).map((p) => ({ value: p.id, label: p.name })),
+            ...(programs.data?.items ?? []).map((p) => ({ value: p.id, label: programLabel(p.name, p.level) })),
           ]}
         />
       </div>
@@ -332,7 +333,7 @@ function CourseBody({ d, full = false }: { d: CourseDetails; full?: boolean }) {
           {c.programs.map((p) => (
             <li key={p.programId} className="flex items-center gap-3 px-3 py-2">
               <Link to={entityPath('programs', p.programId)} className="flex-1 hover:text-brand-700 hover:underline">
-                {p.name}
+                {programLabel(p.name, p.level)}
               </Link>
               {p.studyYear != null && <span className="text-xs text-muted">Year {p.studyYear}</span>}
               <Badge tone={includeTone(p.type)}>{p.type}</Badge>
