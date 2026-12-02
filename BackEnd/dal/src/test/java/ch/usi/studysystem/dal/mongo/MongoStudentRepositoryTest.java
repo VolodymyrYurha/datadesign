@@ -54,6 +54,12 @@ class MongoStudentRepositoryTest {
     }
 
     @Test
+    void severalProgramIdsBecomeAnInMatch() {
+        String p = searchPipeline(new StudentFilter(null, "program:30, program:22", null), SortRequest.defaults());
+        assertThat(p).contains("\"program.programId\": { \"$in\": [ \"program:30\", \"program:22\" ] }");
+    }
+
+    @Test
     void unknownSortFieldFallsBackToName() {
         assertThat(searchPipeline(StudentFilter.none(), SortRequest.of("password", "asc")))
                 .contains("{ \"_sortName\": 1, \"_id\": 1 }");

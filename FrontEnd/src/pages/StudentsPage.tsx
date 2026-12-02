@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import type { EligibleCourse, Page, Program, Student, StudentDetails, TranscriptEntry } from '../api/types'
+import { LevelBadge } from '../components/LevelBadge'
 import { formatEcts, includeTone } from '../format'
 import { useApi, useDebounced } from '../hooks/useApi'
 import { usePersistentState } from '../hooks/usePersistentState'
@@ -60,13 +61,23 @@ const gradeClass = (g: number | null | undefined) => (g == null ? '' : g < 4 ? '
 const shortProgram = (name: string | null | undefined) =>
   name ? name.replace('Master of Science in', 'MSc').replace('Bachelor of Science in', 'BSc') : '-'
 
+/**
+ * One dropdown entry per program name: programs that share a name (the Bachelor and the Master of Informatics) are one
+ * entry whose value is their ids joined by commas, which the API reads as "any of these programs".
+ */
+function programOptions(programs: Program[]) {
+  const byName = new Map<string, string[]>()
+  for (const p of programs) byName.set(p.name, [...(byName.get(p.name) ?? []), p.id])
+  return [...byName.entries()].map(([name, ids]) => ({ value: ids.join(','), label: name }))
+}
+
 /** ECTS gained next to what the program requires, with a thin progress bar. */
 function EctsProgress({ s, wide = false }: { s: Student; wide?: boolean }) {
   const passed = s.ectsPassed ?? 0
   const total = s.programEcts ?? 0
   const pct = total > 0 ? Math.min(100, (passed / total) * 100) : 0
   return (
-    <div className={wide ? 'w-full' : 'w-24'} title={`${formatEcts(passed)} of ${total} ECTS passed${s.ectsEnrolled ? ` · ${formatEcts(s.ectsEnrolled)} running` : ''}`}>
+    <div className={wide ? 'w-full' : 'w-20'} title={`${formatEcts(passed)} of ${total} ECTS passed${s.ectsEnrolled ? ` · ${formatEcts(s.ectsEnrolled)} running` : ''}`}>
       <div className="text-xs tabular-nums">
         <span className="font-medium">{formatEcts(passed)}</span>
         <span className="text-muted"> / {total || '-'}</span>
@@ -80,8 +91,9 @@ function EctsProgress({ s, wide = false }: { s: Student; wide?: boolean }) {
 
 const columns: Column<Student>[] = [
   { header: 'Student', sortKey: 'name', cell: (s) => <span className="font-medium whitespace-nowrap">{fullName(s)}</span> },
+  { header: 'Level', sortKey: 'level', cell: (s) => <LevelBadge level={s.programLevel} /> },
   { header: 'Matriculation', sortKey: 'matriculation', cell: (s) => <span className="font-mono text-xs">{s.matriculationNumber ?? '-'}</span> },
-  { header: 'Program', sortKey: 'program', cell: (s) => <span className="block max-w-40 truncate" title={s.programName ?? undefined}>{shortProgram(s.programName)}</span> },
+  { header: 'Program', sortKey: 'program', cell: (s) => <span className="whitespace-nowrap" title={s.programName ?? undefined}>{shortProgram(s.programName)}</span> },
   { header: 'Start', sortKey: 'start', align: 'right', cell: (s) => <span className="tabular-nums">{s.startYear ?? '-'}</span> },
   { header: 'Status', cell: (s) => <Badge tone={statusTone(s.programStatus)}>{capitalize(s.programStatus)}</Badge> },
   { header: 'ECTS', sortKey: 'ects', cell: (s) => <EctsProgress s={s} /> },
@@ -153,12 +165,12 @@ export function StudentsPage() {
         />
         <Select
           label="Program"
-          className="max-w-sm"
+          className="max-w-lg"
           value={program}
           onChange={refilter(setProgram)}
           options={[
             { value: '', label: 'All programs' },
-            ...(programs.data?.items ?? []).map((p) => ({ value: p.id, label: p.name })),
+            ...programOptions(programs.data?.items ?? []),
           ]}
         />
       </div>

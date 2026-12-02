@@ -44,7 +44,7 @@ public class MongoStudentRepository implements StudentRepository {
                   "from": "programs",
                   "localField": "program.programId",
                   "foreignField": "_id",
-                  "pipeline": [ { "$project": { "ects": 1 } } ],
+                  "pipeline": [ { "$project": { "ects": 1, "level": 1 } } ],
                   "as": "_prog" } }""";
 
     /** Step 1: the course lists by status. Step 2: the numbers from them. Shared by the list and the details query. */
@@ -59,6 +59,7 @@ public class MongoStudentRepository implements StudentRepository {
                   "programId": "$program.programId",
                   "programName": "$program.name",
                   "programStatus": "$program.status",
+                  "programLevel": { "$arrayElemAt": [ "$_prog.level", 0 ] },
                   "programEcts": { "$arrayElemAt": [ "$_prog.ects", 0 ] },
                   "ectsPassed": { "$sum": "$_passed.ects" },
                   "ectsEnrolled": { "$sum": "$_enrolled.ects" },
@@ -104,7 +105,13 @@ public class MongoStudentRepository implements StudentRepository {
     static String baseMatch(StudentFilter f) {
         List<String> conditions = new ArrayList<>();
         if (f.programId() != null) {
-            conditions.add("\"program.programId\": " + quote(f.programId()));
+            // One id, or several separated by commas (programs that share a name, e.g. the Bachelor and the Master of Informatics).
+            List<String> ids = java.util.Arrays.stream(f.programId().split(",")).map(String::strip).filter(s -> !s.isEmpty()).toList();
+            if (ids.size() == 1) {
+                conditions.add("\"program.programId\": " + quote(ids.get(0)));
+            } else if (ids.size() > 1) {
+                conditions.add("\"program.programId\": { \"$in\": [ " + String.join(", ", ids.stream().map(MongoStudentRepository::quote).toList()) + " ] }");
+            }
         }
         if (f.status() != null) {
             conditions.add("\"program.status\": " + quote(f.status()));
@@ -129,6 +136,7 @@ public class MongoStudentRepository implements StudentRepository {
         String tail = "\"_sortName\": 1, \"_id\": 1";
         return switch (field) {
             case "matriculation" -> "{ \"matriculationNumber\": %d, %s }".formatted(dir, tail);
+            case "level" -> "{ \"programLevel\": %d, %s }".formatted(dir, tail);
             case "program" -> "{ \"programName\": %d, %s }".formatted(dir, tail);
             case "start" -> "{ \"startYear\": %d, %s }".formatted(dir, tail);
             case "ects" -> "{ \"ectsPassed\": %d, %s }".formatted(dir, tail);
@@ -206,6 +214,7 @@ public class MongoStudentRepository implements StudentRepository {
                 (String) doc.get("programId"),
                 (String) doc.get("programName"),
                 (String) doc.get("programStatus"),
+                (String) doc.get("programLevel"),
                 integer(doc.get("programEcts")),
                 decimal(doc.get("ectsPassed")),
                 decimal(doc.get("ectsEnrolled")),

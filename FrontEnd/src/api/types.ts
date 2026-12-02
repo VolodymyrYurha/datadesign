@@ -244,6 +244,7 @@ export interface Student {
   programId: string | null
   programName: string | null
   programStatus: 'active' | 'graduated' | null
+  programLevel: 'bachelor' | 'master' | null
   programEcts: number | null // ECTS the program requires
   ectsPassed: number | null
   ectsEnrolled: number | null

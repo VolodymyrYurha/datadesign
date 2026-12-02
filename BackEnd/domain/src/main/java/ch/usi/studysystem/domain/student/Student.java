@@ -6,6 +6,7 @@ package ch.usi.studysystem.domain.student;
  *
  * @param programId      the one program the student is enrolled in
  * @param programStatus  {@code active} or {@code graduated}
+ * @param programLevel   {@code bachelor} or {@code master} (from the same {@code $lookup})
  * @param programEcts    ECTS the program requires (from a {@code $lookup} into {@code programs}), for the progress bar
  * @param ectsPassed     ECTS of the passed courses
  * @param ectsEnrolled   ECTS of the courses taken right now
@@ -24,6 +25,7 @@ public record Student(
         String programId,
         String programName,
         String programStatus,
+        String programLevel,
         Integer programEcts,
         Double ectsPassed,
         Double ectsEnrolled,

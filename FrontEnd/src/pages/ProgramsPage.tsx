@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import type { Page, Program, ProgramCourse, ProgramDetails, ProgramPrerequisite } from '../api/types'
+import { LevelBadge } from '../components/LevelBadge'
 import { CohortChart } from '../components/CohortChart'
 import { ChartTitle } from '../components/ChartTitle'
 import { GradeChart, medianGrade } from '../components/GradeChart'
@@ -28,7 +29,6 @@ import {
   type Column,
   type OutlineItem,
   type SortState,
-  type Tone,
 } from '../ui'
 
 /**
@@ -45,7 +45,6 @@ import {
 type LevelFilter = 'all' | 'bachelor' | 'master'
 const DEFAULT_SORT: SortState = { key: 'name', dir: 'asc' }
 
-const levelTone = (level: string | null | undefined): Tone => (level === 'master' ? 'brand' : 'neutral')
 const capitalize = (s: string | null | undefined) => (s ? s[0].toUpperCase() + s.slice(1) : '-')
 
 /** 4 semesters -> "2 years"; 3 -> "1.5 years". */
@@ -66,7 +65,7 @@ function CourseCount({ p }: { p: Program }) {
 
 const columns: Column<Program>[] = [
   { header: 'Program', sortKey: 'name', cell: (p) => <span className="font-medium">{p.name}</span> },
-  { header: 'Level', sortKey: 'level', cell: (p) => <Badge tone={levelTone(p.level)}>{capitalize(p.level)}</Badge> },
+  { header: 'Level', sortKey: 'level', cell: (p) => <LevelBadge level={p.level} /> },
   {
     header: 'Duration',
     sortKey: 'duration',
@@ -256,7 +255,7 @@ function ProgramBody({ d, full = false }: { d: ProgramDetails; full?: boolean })
       <Section id="details" title="Details">
         <FactGrid
           items={[
-            ['Level', <Badge tone={levelTone(p.level)}>{capitalize(p.level)}</Badge>],
+            ['Level', <LevelBadge level={p.level} />],
             ['Duration', `${durationLabel(p.durationSemesters)} · ${p.durationSemesters ?? '-'} semesters`],
             ['ECTS', p.ects ?? '-'],
             ['Language', languageLabel(p.language)],
