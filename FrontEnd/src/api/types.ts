@@ -232,3 +232,61 @@ export interface GraphNodeDetails {
   degree: Array<{ type: GraphRel; direction: 'in' | 'out'; count: number }>
   facts: Array<{ key: string; value: string | number }>
 }
+
+// Mirrors domain.student.Student. The study figures are computed by the query from the embedded courses.
+export interface Student {
+  id: string
+  firstName: string
+  lastName: string
+  email: string | null
+  matriculationNumber: string | null
+  startYear: number | null
+  programId: string | null
+  programName: string | null
+  programStatus: 'active' | 'graduated' | null
+  programEcts: number | null // ECTS the program requires
+  ectsPassed: number | null
+  ectsEnrolled: number | null
+  averageGrade: number | null // Swiss 1-6, null without graded exams
+  coursesTaken: number | null
+  coursesPassed: number | null
+  coursesFailed: number | null
+}
+
+// Mirrors domain.student.StudentRepository records (MongoDB).
+export interface TranscriptEntry {
+  courseId: string
+  title: string
+  ects: number | null
+  semester: string
+  status: 'enrolled' | 'passed' | 'failed'
+  grade: number | null
+}
+export interface SemesterSummary {
+  semester: string
+  courses: number
+  ectsPassed: number
+  averageGrade: number | null
+}
+
+// Mirrors domain.student.StudentGraphRepository records (Neo4j).
+export interface Classmate {
+  studentId: string
+  name: string
+  sharedCourses: number
+}
+export interface EligibleCourse {
+  courseId: string
+  title: string
+  type: 'compulsory' | 'elective' | null
+  studyYear: number | null
+}
+
+// Mirrors application.student.StudentDetails: GET /api/students/{id}.
+export interface StudentDetails {
+  student: Student
+  transcript: TranscriptEntry[]
+  semesters: SemesterSummary[]
+  classmates: Classmate[]
+  eligible: EligibleCourse[]
+}
