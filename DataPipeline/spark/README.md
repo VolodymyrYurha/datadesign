@@ -17,6 +17,10 @@ Elasticsearch query-logs ──(elasticsearch-spark connector)──> DataFrames
 | `endpoints` | Per route template: volume, latency, errors, DB calls per request | `GROUP BY` |
 | `slowQueries` | Query shapes (`queryHash`) ranked by total time, with the routes that run them | `collect_set` |
 | `repeatedQueries` | N+1: the same query shape run more than once inside one request | CTE, two-level `GROUP BY` + `HAVING` |
+| `readsVsWrites` | Reads (GET) vs writes (POST/PUT/PATCH/DELETE) vs logins (`/api/auth/*`): latency, errors, DB calls, how many stores one request touches | `GROUP BY` over a derived column |
+| `statusCodes` | Requests per HTTP status (200, 400, 404, 409, 500, 503, ...) | `GROUP BY` |
+| `errors` | The 4xx/5xx requests per endpoint, with the exception type of the latest one | `max_by` |
+| `writeSaga` | Admin writes (Mongo then Neo4j): committed, rejected, rolled back (`compensate:*` spans, 503), inconsistent (undo failed, 500) | CTE per request + `LEFT JOIN` back to the requests |
 | `timeline` | Requests/errors/p95 per time bucket and a 3-bucket moving average | window function `AVG() OVER (ROWS BETWEEN 2 PRECEDING ...)` |
 | `rddVsDataFrame` | Per-DB calls/time computed with the RDD API and with DataFrames, timed, results compared | RDD `map` / `reduceByKey` |
 | `formats` | The request table written as JSON and as Parquet: size, write time, read + aggregate time | Parquet |

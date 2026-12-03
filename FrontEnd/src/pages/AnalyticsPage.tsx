@@ -4,10 +4,14 @@ import type {
   Db,
   SparkDbRow,
   SparkEndpointRow,
+  SparkErrorRow,
   SparkFormats,
+  SparkKindRow,
   SparkQueryRow,
   SparkRddVsDataFrame,
   SparkRepeatedRow,
+  SparkSagaRow,
+  SparkStatusRow,
   SparkTimelineRow,
 } from '../api/types'
 import { useApi } from '../hooks/useApi'
@@ -29,6 +33,7 @@ import {
   cx,
   type Column,
   type SortState,
+  type Tone,
 } from '../ui'
 
 /**
@@ -131,6 +136,12 @@ export function AnalyticsPage() {
                 {s.databases && <DatabasesCard section={s.databases} />}
                 {s.timeline && <TimelineCard section={s.timeline} />}
               </div>
+              <div className="grid gap-4 2xl:grid-cols-2">
+                {s.readsVsWrites && <ReadsWritesCard section={s.readsVsWrites} />}
+                {s.statusCodes && <StatusCard section={s.statusCodes} />}
+              </div>
+              {s.writeSaga && <WriteSagaCard section={s.writeSaga} />}
+              {s.errors && <ErrorsCard section={s.errors} />}
               {s.endpoints && <EndpointsCard section={s.endpoints} />}
               {s.slowQueries && <QueriesCard section={s.slowQueries} openHash={openHash} />}
               {s.repeatedQueries && <RepeatedCard section={s.repeatedQueries} />}
@@ -420,6 +431,198 @@ function TimelineCard({ section }: { section: { code: string; ms: number; rows: 
         </span>
         <span>{rows.length > 0 && clock(rows[rows.length - 1].bucket)}</span>
       </div>
+    </SparkCard>
+  )
+}
+
+const statusTone = (status: number): Tone => (status >= 500 ? 'danger' : status >= 400 ? 'warning' : 'success')
+const KIND_LABEL: Record<SparkKindRow['kind'], string> = { read: 'Reads', write: 'Writes', auth: 'Logins' }
+const KIND_METHODS: Record<SparkKindRow['kind'], string> = { read: 'GET', write: 'POST PUT PATCH DELETE', auth: '/auth' }
+const KIND_ORDER: Record<SparkKindRow['kind'], number> = { read: 0, write: 1, auth: 2 }
+
+/** Reads vs writes vs logins as columns of the same numbers. */
+function ReadsWritesCard({ section }: { section: { code: string; ms: number; rows: SparkKindRow[] } }) {
+  const total = section.rows.reduce((sum, r) => sum + r.requests, 0) || 1
+  const kinds = [...section.rows].sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind])
+  const metrics: Array<[string, (r: SparkKindRow) => ReactNode]> = [
+    [
+      'Requests',
+      (r) => (
+        <>
+          {num(r.requests)} <span className="text-xs text-muted">{Math.round((r.requests / total) * 100)}%</span>
+        </>
+      ),
+    ],
+    ['Endpoints', (r) => num(r.endpoints)],
+    ['Avg / p95', (r) => `${ms(r.avgMs)} / ${ms(r.p95Ms)}`],
+    ['Errors', (r) => <span className={cx(r.errorRate > 0 && 'text-danger')}>{pct(r.errorRate)}</span>],
+    ['DB calls / request', (r) => r.avgDbCalls.toFixed(1)],
+    ['Databases / request', (r) => r.avgStores.toFixed(2)],
+    ['Touch 2+ databases', (r) => pct(r.multiStoreShare)],
+    ['Time in DBs', (r) => pct(r.dbShare)],
+  ]
+  return (
+    <SparkCard
+      title="Reads vs writes"
+      code={section.code}
+      ranMs={section.ms}
+      hint="Requests split by kind: reads (GET), writes (the admin API) and logins (/api/auth). An admin write goes to MongoDB first and then to Neo4j, so a committed write touches two databases where most reads touch one."
+    >
+      {kinds.length === 0 ? (
+        <p className="text-sm text-muted">No requests.</p>
+      ) : (
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left text-xs text-muted">
+              <th className="pb-2 font-medium" />
+              {kinds.map((r) => (
+                <th key={r.kind} className="pb-2 pl-4 text-right align-bottom font-medium">
+                  <div className="text-ink">{KIND_LABEL[r.kind]}</div>
+                  <div className="font-mono text-[10.5px] leading-tight font-normal">{KIND_METHODS[r.kind]}</div>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {metrics.map(([label, cell]) => (
+              <tr key={label} className="border-t border-line">
+                <td className="py-2 text-muted">{label}</td>
+                {kinds.map((r) => (
+                  <td key={r.kind} className="py-2 pl-4 text-right whitespace-nowrap tabular-nums">
+                    {cell(r)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </SparkCard>
+  )
+}
+
+/** Requests per HTTP status code, as bars. */
+function StatusCard({ section }: { section: { code: string; ms: number; rows: SparkStatusRow[] } }) {
+  const max = Math.max(1, ...section.rows.map((r) => r.requests))
+  const total = section.rows.reduce((sum, r) => sum + r.requests, 0) || 1
+  const BAR: Record<Tone, string> = { success: 'bg-success', warning: 'bg-warning', danger: 'bg-danger', brand: 'bg-brand-500', neutral: 'bg-slate-400' }
+  return (
+    <SparkCard
+      title="Status codes"
+      code={section.code}
+      ranMs={section.ms}
+      hint="Every logged request by HTTP status. 4xx are rejected requests (validation, not found, conflict); 5xx are server errors, including 503 when a write was rolled back."
+    >
+      <ul className="flex flex-col gap-2.5">
+        {section.rows.map((r) => (
+          <li key={r.status} className="flex items-center gap-3 text-sm">
+            <Badge tone={statusTone(r.status)} className="w-12 justify-center tabular-nums">
+              {r.status}
+            </Badge>
+            <div className="min-w-0 flex-1">
+              <Bar value={r.requests / max} className={BAR[statusTone(r.status)]} />
+            </div>
+            <span className="w-10 shrink-0 text-right tabular-nums">{num(r.requests)}</span>
+            <span className="w-12 shrink-0 text-right text-xs text-muted tabular-nums">{Math.round((r.requests / total) * 100)}%</span>
+            <span className="w-20 shrink-0 text-right text-xs whitespace-nowrap text-muted tabular-nums">
+              {r.endpoints} endpoint{r.endpoints === 1 ? '' : 's'}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </SparkCard>
+  )
+}
+
+/** Admin writes and how the MongoDB -> Neo4j saga ended for each. */
+function WriteSagaCard({ section }: { section: { code: string; ms: number; rows: SparkSagaRow[] } }) {
+  const sum = (pick: (r: SparkSagaRow) => number) => section.rows.reduce((t, r) => t + pick(r), 0)
+  const rolledBack = sum((r) => r.rolledBack)
+  const inconsistent = sum((r) => r.inconsistent)
+  const otherFailures = sum((r) => r.failed)
+  const count = (n: number, tone: string) => <span className={cx('tabular-nums', n > 0 ? tone : 'text-muted')}>{num(n)}</span>
+  const columns: Column<SparkSagaRow>[] = [
+    { header: 'Method', cell: (r) => <span className="font-mono text-xs font-semibold text-slate-600">{r.method}</span> },
+    { header: 'Endpoint', className: 'w-full', cell: (r) => route(r.route) },
+    { header: 'Requests', align: 'right', cell: (r) => num(r.requests) },
+    { header: 'Committed', align: 'right', cell: (r) => count(r.committed, 'text-success') },
+    { header: 'Rejected', align: 'right', cell: (r) => count(r.rejected, 'text-warning') },
+    { header: 'Rolled back', align: 'right', className: 'whitespace-nowrap', cell: (r) => count(r.rolledBack, 'text-spark font-semibold') },
+    { header: 'Inconsistent', align: 'right', cell: (r) => count(r.inconsistent, 'text-danger font-semibold') },
+    ...(otherFailures > 0
+      ? [{ header: 'Other 5xx', align: 'right', className: 'whitespace-nowrap', cell: (r) => count(r.failed, 'text-danger') } satisfies Column<SparkSagaRow>]
+      : []),
+    { header: 'DBs', align: 'right', cell: (r) => r.avgStores.toFixed(1) },
+    { header: 'Avg', align: 'right', className: 'whitespace-nowrap', cell: (r) => ms(r.avgMs) },
+  ]
+  return (
+    <SparkCard
+      title="Admin writes across MongoDB and Neo4j"
+      code={section.code}
+      ranMs={section.ms}
+      flush
+      hint={
+        <>
+          Each admin write saves to MongoDB first and then to Neo4j. If the Neo4j step fails, the MongoDB change is undone (spans named{' '}
+          <code>compensate:…</code>) and the API answers 503: <b>rolled back</b>. If the undo fails too, the stores disagree and the API answers
+          500: <b>inconsistent</b>. Rejected = a 4xx before anything was written. DBs = databases touched per request.
+        </>
+      }
+      right={
+        section.rows.length > 0 && (
+          <span className="flex items-center gap-1.5 whitespace-nowrap">
+            {rolledBack > 0 && <Badge tone="warning">{rolledBack} rolled back</Badge>}
+            {inconsistent > 0 ? <Badge tone="danger">{inconsistent} inconsistent</Badge> : <Badge tone="success">stores consistent</Badge>}
+          </span>
+        )
+      }
+    >
+      {section.rows.length === 0 ? (
+        <p className="px-4 py-3 text-sm text-muted">No admin writes in the logs yet. Log in on /scalar and call one of the /api/admin/students endpoints.</p>
+      ) : (
+        <DataTable columns={columns} rows={section.rows} rowKey={(r) => `${r.method} ${r.route}`} />
+      )}
+    </SparkCard>
+  )
+}
+
+/** 4xx/5xx per endpoint and status, with the last exception type. */
+function ErrorsCard({ section }: { section: { code: string; ms: number; rows: SparkErrorRow[] } }) {
+  const { rows, sort, setSort } = useSorted(section.rows, { key: 'requests', dir: 'desc' })
+  const columns: Column<SparkErrorRow>[] = [
+    { header: 'Status', sortKey: 'status', cell: (r) => <Badge tone={statusTone(r.status)}>{r.status}</Badge> },
+    { header: 'Method', cell: (r) => <span className="font-mono text-xs font-semibold text-slate-600">{r.method}</span> },
+    { header: 'Endpoint', sortKey: 'route', className: 'w-full', cell: (r) => <span className={cx(r.route === '/**' && 'text-muted')}>{route(r.route)}</span> },
+    {
+      header: 'Last exception',
+      className: 'max-w-[260px] overflow-clip text-ellipsis whitespace-nowrap',
+      cell: (r) =>
+        r.lastErrorType ? (
+          <span className="font-mono text-xs" title={r.lastErrorType}>
+            {r.lastErrorType.split('.').pop()}
+          </span>
+        ) : (
+          <span className="text-xs text-muted">-</span>
+        ),
+    },
+    { header: 'Requests', sortKey: 'requests', align: 'right', cell: (r) => num(r.requests) },
+    { header: 'Avg', sortKey: 'avgMs', align: 'right', className: 'whitespace-nowrap', cell: (r) => ms(r.avgMs) },
+    { header: 'Last seen', sortKey: 'lastSeen', align: 'right', className: 'whitespace-nowrap', cell: (r) => dateTime(r.lastSeen) },
+  ]
+  return (
+    <SparkCard
+      title="Errors by endpoint"
+      code={section.code}
+      ranMs={section.ms}
+      flush
+      hint="Requests answered with 4xx or 5xx, grouped by status and endpoint. The exception is the one logged for the newest request of the group (max_by in Spark SQL). The /diagnostics endpoints produce a 400 and a 500 on purpose."
+      right={section.rows.length === 0 ? <Badge tone="success">no errors</Badge> : undefined}
+    >
+      {section.rows.length === 0 ? (
+        <p className="px-4 py-3 text-sm text-muted">Every logged request succeeded.</p>
+      ) : (
+        <DataTable columns={columns} rows={rows} rowKey={(r) => `${r.status} ${r.method} ${r.route}`} sort={sort} onSortChange={setSort} />
+      )}
     </SparkCard>
   )
 }

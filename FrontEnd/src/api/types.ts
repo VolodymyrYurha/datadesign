@@ -424,6 +424,64 @@ export interface SparkRepeatedRow {
   avgMs: number
 }
 
+export interface SparkKindRow {
+  /** auth = /api/auth/* (login), write = POST/PUT/PATCH/DELETE, read = the rest (GET) */
+  kind: 'read' | 'write' | 'auth'
+  requests: number
+  avgMs: number
+  p95Ms: number
+  errorRate: number
+  avgDbCalls: number
+  /** databases touched per request */
+  avgStores: number
+  /** share of requests that touched more than one database, 0..1 */
+  multiStoreShare: number
+  dbShare: number
+  endpoints: number
+}
+
+export type Outcome = 'success' | 'client_error' | 'server_error'
+
+export interface SparkStatusRow {
+  status: number
+  outcome: Outcome
+  requests: number
+  endpoints: number
+}
+
+export interface SparkErrorRow {
+  status: number
+  outcome: Outcome
+  method: string | null
+  route: string | null
+  requests: number
+  avgMs: number
+  /** exception class of the newest request in the group, null for plain 4xx answers */
+  lastErrorType: string | null
+  lastSeen: string
+}
+
+/** Admin writes (MongoDB first, then Neo4j, undone by compensate:* spans when Neo4j fails), per endpoint. */
+export interface SparkSagaRow {
+  method: string
+  route: string
+  requests: number
+  /** 2xx: both stores written */
+  committed: number
+  /** 4xx: validation / not found / conflict, nothing written */
+  rejected: number
+  /** an undo ran and worked (503 CROSS_STORE_ROLLED_BACK) */
+  rolledBack: number
+  /** an undo failed: the stores disagree (500 CROSS_STORE_INCONSISTENT) */
+  inconsistent: number
+  /** other 5xx without an undo */
+  failed: number
+  avgStores: number
+  avgDbCalls: number
+  avgMs: number
+  p95Ms: number
+}
+
 export interface SparkTimelineRow {
   bucket: string
   requests: number
@@ -461,6 +519,10 @@ export interface AnalyticsRun {
     endpoints?: SparkSection<SparkEndpointRow>
     slowQueries?: SparkSection<SparkQueryRow>
     repeatedQueries?: SparkSection<SparkRepeatedRow>
+    readsVsWrites?: SparkSection<SparkKindRow>
+    statusCodes?: SparkSection<SparkStatusRow>
+    errors?: SparkSection<SparkErrorRow>
+    writeSaga?: SparkSection<SparkSagaRow>
     timeline?: SparkSection<SparkTimelineRow> & { bucketSeconds: number }
     rddVsDataFrame?: SparkRddVsDataFrame
     formats?: SparkFormats

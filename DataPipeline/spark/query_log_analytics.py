@@ -39,12 +39,12 @@ TOP = 15
 
 # Fields of query-logs the job reads. The request/response bodies and the free-form span params are left
 # out: they are big, and nothing here aggregates them.
-REQUEST_FIELDS = "@timestamp,traceId,http.method,http.route,http.path,http.status,durationMs,outcome,dbs,spanCount,dbDurationMs"
+REQUEST_FIELDS = "@timestamp,traceId,http.method,http.route,http.path,http.status,durationMs,outcome,error.type,user.role,dbs,spanCount,dbDurationMs"
 SPAN_FIELDS = "spans.spanIndex,spans.db,spans.operation,spans.query,spans.queryHash,spans.language,spans.durationMs,spans.rows,spans.success"
 
 # ---------------------------------------------------------------------------------------------------------------
 # The analytics, as Spark SQL over two temp views:
-#   requests  one row per HTTP request
+#   requests  one row per HTTP request (kind = auth for /api/auth/*, else write for POST/PUT/PATCH/DELETE, else read)
 #   spans     one row per DB call (explode of requests.spans), with the request's traceId/route copied in
 # The SQL text is stored next to each result, so the page can show the exact query that produced it.
 # ---------------------------------------------------------------------------------------------------------------
@@ -125,6 +125,71 @@ FROM per_trace
 GROUP BY route, db, operation, queryHash
 ORDER BY requests * avgRuns DESC
 LIMIT 15""",
+    # Reads vs writes side by side. `stores` = how many databases one request touched: an admin write goes to
+    # MongoDB and then Neo4j, so it should show 2.
+    "readsVsWrites": """
+SELECT kind,
+       count(*)                                                  AS requests,
+       avg(durationMs)                                           AS avgMs,
+       percentile_approx(durationMs, 0.95)                       AS p95Ms,
+       avg(CASE WHEN outcome <> 'success' THEN 1.0 ELSE 0.0 END) AS errorRate,
+       avg(spanCount)                                            AS avgDbCalls,
+       avg(stores)                                               AS avgStores,
+       avg(CASE WHEN stores > 1 THEN 1.0 ELSE 0.0 END)           AS multiStoreShare,
+       sum(dbDurationMs) / greatest(sum(durationMs), 1)          AS dbShare,
+       count(DISTINCT route)                                     AS endpoints
+FROM requests
+GROUP BY kind
+ORDER BY kind""",
+    # Every status code, then the 4xx/5xx ones per endpoint with the exception type the backend logged.
+    # max_by(x, ts) = the value of x on the newest row, like OrderByDescending(ts).First().x in LINQ.
+    "statusCodes": """
+SELECT status, outcome,
+       count(*)              AS requests,
+       count(DISTINCT route) AS endpoints
+FROM requests
+GROUP BY status, outcome
+ORDER BY status""",
+    "errors": """
+SELECT status, outcome, method, route,
+       count(*)                   AS requests,
+       avg(durationMs)            AS avgMs,
+       max_by(errorType, ts)      AS lastErrorType,
+       max(ts)                    AS lastSeen
+FROM requests
+WHERE status >= 400
+GROUP BY status, outcome, method, route
+ORDER BY requests DESC
+LIMIT 25""",
+    # The admin write saga: MongoDB first, then Neo4j; if Neo4j fails the Mongo change is undone by spans named
+    # `compensate:<op>`. Per request: rolled back = an undo ran and worked (503), inconsistent = an undo failed
+    # (500). A per-request GROUP BY over the spans, joined back to the requests: two levels, one statement.
+    "writeSaga": """
+WITH per_trace AS (
+  SELECT traceId,
+         count(DISTINCT db)                                                          AS stores,
+         sum(CASE WHEN operation LIKE 'compensate:%' THEN 1 ELSE 0 END)              AS undoSteps,
+         sum(CASE WHEN operation LIKE 'compensate:%' AND NOT success THEN 1 ELSE 0 END) AS failedUndo,
+         sum(CASE WHEN NOT success AND operation NOT LIKE 'compensate:%' THEN 1 ELSE 0 END) AS failedSteps
+  FROM spans
+  GROUP BY traceId
+)
+SELECT r.method, r.route,
+       count(*)                                                                    AS requests,
+       sum(CASE WHEN r.status < 400 THEN 1 ELSE 0 END)                             AS committed,
+       sum(CASE WHEN r.status >= 400 AND r.status < 500 THEN 1 ELSE 0 END)          AS rejected,
+       sum(CASE WHEN p.undoSteps > 0 AND p.failedUndo = 0 THEN 1 ELSE 0 END)       AS rolledBack,
+       sum(CASE WHEN p.failedUndo > 0 THEN 1 ELSE 0 END)                           AS inconsistent,
+       sum(CASE WHEN r.status >= 500 AND coalesce(p.undoSteps, 0) = 0 THEN 1 ELSE 0 END) AS failed,
+       avg(coalesce(p.stores, 0))                                                  AS avgStores,
+       avg(r.spanCount)                                                            AS avgDbCalls,
+       avg(r.durationMs)                                                           AS avgMs,
+       percentile_approx(r.durationMs, 0.95)                                       AS p95Ms
+FROM requests r
+LEFT JOIN per_trace p ON p.traceId = r.traceId
+WHERE r.kind = 'write' AND r.route LIKE '/api/admin/%'
+GROUP BY r.method, r.route
+ORDER BY requests DESC""",
     # Time buckets + a window function: the moving average over the previous 3 buckets (OVER ... ROWS BETWEEN),
     # like a T-SQL windowed AVG.
     "timeline": """
@@ -195,6 +260,13 @@ def prepare(raw: DataFrame) -> tuple[DataFrame, DataFrame]:
         F.col("http.status").cast("int").alias("status"),
         F.col("durationMs").cast("long").alias("durationMs"),
         "outcome",
+        F.when(F.coalesce(F.col("http.route"), F.col("http.path")).startswith("/api/auth/"), "auth")
+        .when(F.upper(F.col("http.method")).isin("POST", "PUT", "PATCH", "DELETE"), "write")
+        .otherwise("read")
+        .alias("kind"),
+        F.col("error.type").alias("errorType"),
+        F.coalesce(F.col("user.role"), F.lit("public")).alias("role"),
+        F.greatest(F.size(F.col("dbs")), F.lit(0)).alias("stores"),  # size(null) is -1
         F.coalesce(F.col("spanCount"), F.lit(0)).cast("int").alias("spanCount"),
         F.coalesce(F.col("dbDurationMs"), F.lit(0)).cast("long").alias("dbDurationMs"),
         "spans",
@@ -346,7 +418,7 @@ def run() -> dict:
         o = sections["overview"]["rows"][0]
         parse = lambda s: datetime.fromisoformat(s.replace("Z", "+00:00")) if s else None  # noqa: E731
         bucket_s = bucket_seconds(parse(o["fromTs"]), parse(o["toTs"]))
-        for name in ("databases", "endpoints", "slowQueries", "repeatedQueries"):
+        for name in ("databases", "endpoints", "slowQueries", "repeatedQueries", "readsVsWrites", "statusCodes", "errors", "writeSaga"):
             sections[name] = section(spark, SQL[name])
         sections["timeline"] = section(spark, SQL["timeline"].format(bucket_s=bucket_s))
         sections["timeline"]["bucketSeconds"] = bucket_s

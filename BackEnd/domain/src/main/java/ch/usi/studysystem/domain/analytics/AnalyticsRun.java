@@ -8,7 +8,7 @@ import java.util.Map;
  * {@code spark-analytics} index.
  *
  * <p>The run's own fields are typed. The {@code sections} (overview, databases, endpoints, slowQueries,
- * repeatedQueries, timeline, rddVsDataFrame, formats) are passed through as the Spark job wrote them: each one has
+ * repeatedQueries, readsVsWrites, statusCodes, errors, writeSaga, timeline, rddVsDataFrame, formats) are passed through as the Spark job wrote them: each one has
  * the Spark SQL / PySpark {@code code} that produced it, its {@code ms} and its {@code rows}. The Python job owns
  * that shape, so the backend does not duplicate it (like returning a {@code JsonElement} in .NET).
  *
