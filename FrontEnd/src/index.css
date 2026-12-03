@@ -33,6 +33,8 @@
   --color-mongodb-soft: #d1fae5;
   --color-elastic: #b45309;
   --color-elastic-soft: #fef3c7;
+  --color-spark: #c2410c; /* Apache Spark (Analytics page), orange so it reads apart from Elastic amber */
+  --color-spark-soft: #ffedd5;
 
   /* Status */
   --color-success: #047857;

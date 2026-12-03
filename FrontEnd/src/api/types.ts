@@ -347,3 +347,122 @@ export interface LogStats {
   bucketMinutes: number
   buckets: LogStatsBucket[]
 }
+
+// Mirrors domain.analytics.AnalyticsRun: GET /api/analytics (latest), /api/analytics/runs/{runId}.
+// One run of the Spark job DataPipeline/spark/query_log_analytics.py over the `query-logs` data stream.
+// The sections are written by the Python job; each carries the Spark SQL (`code`) that produced it.
+export interface SparkSection<Row> {
+  code: string
+  language: 'spark-sql'
+  ms: number
+  rows: Row[]
+}
+
+export interface SparkOverview {
+  requests: number
+  errors: number
+  avgMs: number
+  p50Ms: number
+  p95Ms: number
+  p99Ms: number
+  maxMs: number
+  dbCalls: number
+  /** share of the request time spent inside DB calls, 0..1 */
+  dbShare: number
+  endpoints: number
+  fromTs: string | null
+  toTs: string | null
+}
+
+export interface SparkDbRow {
+  db: Db
+  calls: number
+  avgMs: number
+  p95Ms: number
+  maxMs: number
+  totalMs: number
+  errors: number
+  avgRows: number | null
+  requests: number
+}
+
+export interface SparkEndpointRow {
+  method: string | null
+  route: string | null
+  requests: number
+  avgMs: number
+  p95Ms: number
+  maxMs: number
+  errorRate: number
+  avgDbCalls: number
+  dbShare: number
+}
+
+export interface SparkQueryRow {
+  queryHash: string
+  db: Db
+  operation: string | null
+  language: 'cypher' | 'mongo' | 'es-dsl' | null
+  query: string | null
+  calls: number
+  avgMs: number
+  p95Ms: number
+  maxMs: number
+  totalMs: number
+  avgRows: number | null
+  routes: string[]
+}
+
+export interface SparkRepeatedRow {
+  route: string | null
+  db: Db
+  operation: string | null
+  queryHash: string
+  requests: number
+  avgRuns: number
+  maxRuns: number
+  avgMs: number
+}
+
+export interface SparkTimelineRow {
+  bucket: string
+  requests: number
+  errors: number
+  avgMs: number
+  p95Ms: number
+  movingAvgMs: number
+}
+
+export interface SparkRddVsDataFrame {
+  rdd: { code: string; ms: number }
+  dataframe: { code: string; ms: number }
+  /** both APIs returned exactly the same numbers */
+  same: boolean
+  rows: Array<{ db: Db; calls: number; totalMs: number; avgMs: number }>
+}
+
+export interface SparkFormats {
+  code: string
+  rows: Array<{ format: 'json' | 'parquet'; bytes: number; writeMs: number; readAggMs: number }>
+}
+
+export interface AnalyticsRun {
+  runId: string
+  timestamp: string | null
+  durationMs: number
+  sparkVersion: string | null
+  master: string | null
+  source: string | null
+  input: { requests: number; spans: number; loadMs: number }
+  /** null in GET /api/analytics/runs; empty object when the job found no logs */
+  sections: {
+    overview?: SparkSection<SparkOverview>
+    databases?: SparkSection<SparkDbRow>
+    endpoints?: SparkSection<SparkEndpointRow>
+    slowQueries?: SparkSection<SparkQueryRow>
+    repeatedQueries?: SparkSection<SparkRepeatedRow>
+    timeline?: SparkSection<SparkTimelineRow> & { bucketSeconds: number }
+    rddVsDataFrame?: SparkRddVsDataFrame
+    formats?: SparkFormats
+  } | null
+}

@@ -34,6 +34,7 @@ docker compose up -d --build
 | http://localhost:7474 | Neo4j Browser (user `neo4j`, password `usi-study-pass`) |
 | http://localhost:8081 | DbGate, MongoDB web UI (no login, `USI MongoDB` connection preconfigured) |
 | http://localhost:5601 | Kibana (no login) |
+| http://localhost:4040 | Spark UI, only while a Spark run is in progress (the `spark` service runs every 15 min, see [`DataPipeline/spark`](DataPipeline/spark/README.md)) |
 
 Neo4j and MongoDB come up **filled with the real scraped dataset** (no mocks): the one-shot `mongo-init`
 service creates the collections and validators, then `seed` loads `DataPipeline/data/canonical` into both

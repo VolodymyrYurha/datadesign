@@ -1,0 +1,35 @@
+{
+  "index_patterns": [
+    "spark-analytics*"
+  ],
+  "priority": 500,
+  "_meta": {
+    "description": "One document per Spark job run over query-logs (DataPipeline/spark/query_log_analytics.py)",
+    "spec": "DataPipeline/spark/README.md"
+  },
+  "template": {
+    "settings": {
+      "number_of_shards": 1,
+      "number_of_replicas": 0
+    },
+    "mappings": {
+      "dynamic": "strict",
+      "properties": {
+        "runId": { "type": "keyword" },
+        "@timestamp": { "type": "date" },
+        "durationMs": { "type": "long" },
+        "sparkVersion": { "type": "keyword" },
+        "master": { "type": "keyword" },
+        "source": { "type": "keyword" },
+        "input": {
+          "properties": {
+            "requests": { "type": "long" },
+            "spans": { "type": "long" },
+            "loadMs": { "type": "double" }
+          }
+        },
+        "sections": { "type": "object", "enabled": false }
+      }
+    }
+  }
+}
