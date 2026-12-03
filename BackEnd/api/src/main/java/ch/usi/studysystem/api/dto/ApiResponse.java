@@ -13,7 +13,11 @@ public record ApiResponse<T>(T data, Meta meta, ApiError error) {
     public record Meta(String traceId, long durationMs, List<QuerySpan> queries) {
     }
 
-    public record ApiError(String code, String message) {
+    /** {@code details} carries extra data for some errors (e.g. the missing prerequisites), else null. */
+    public record ApiError(String code, String message, Object details) {
+        public ApiError(String code, String message) {
+            this(code, message, null);
+        }
     }
 
     public static <T> ApiResponse<T> ok(T data) {
@@ -21,7 +25,11 @@ public record ApiResponse<T>(T data, Meta meta, ApiError error) {
     }
 
     public static <T> ApiResponse<T> fail(String code, String message) {
-        return new ApiResponse<>(null, currentMeta(), new ApiError(code, message));
+        return fail(code, message, null);
+    }
+
+    public static <T> ApiResponse<T> fail(String code, String message, Object details) {
+        return new ApiResponse<>(null, currentMeta(), new ApiError(code, message, details));
     }
 
     private static Meta currentMeta() {
