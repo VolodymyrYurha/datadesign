@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Maven settings for the Docker build only (local builds use your normal ~/.m2/settings.xml).
+  Maven Central rate-limits downloads per IP ("429 Too Many Requests"), and a clean Docker build downloads
+  every dependency again. Google's public mirror of Maven Central has the same artifacts without that limit.
+  Like a nuget.config that points at a different package source.
+-->
+<settings>
+  <mirrors>
+    <mirror>
+      <id>google-maven-central</id>
+      <name>Google mirror of Maven Central</name>
+      <url>https://maven-central.storage-download.googleapis.com/maven2/</url>
+      <mirrorOf>central</mirrorOf>
+    </mirror>
+  </mirrors>
+</settings>

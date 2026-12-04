@@ -29,6 +29,13 @@ final class QueryLogDocuments {
         put(doc, "@timestamp", t.startedAt() != null ? t.startedAt().toString() : null);
         put(doc, "traceId", t.traceId());
         doc.put("http", http(t, true));
+        // The bodies are full-text searchable, so "marco" finds the requests whose response mentions Marco.
+        if (t.requestBody() != null) {
+            doc.put("request", Map.of("body", t.requestBody()));
+        }
+        if (t.responseBody() != null) {
+            doc.put("response", Map.of("body", t.responseBody()));
+        }
         doc.put("durationMs", t.durationMs());
         doc.put("outcome", outcome(t.status()));
         if (t.errorType() != null || t.errorMessage() != null) {

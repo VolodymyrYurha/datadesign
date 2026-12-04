@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import ch.usi.studysystem.domain.DataStore;
+import ch.usi.studysystem.domain.db.Compensation;
 import ch.usi.studysystem.infrastructure.tracing.QuerySpan;
 import ch.usi.studysystem.infrastructure.tracing.QueryTracer;
 import java.io.IOException;
@@ -42,6 +43,14 @@ class DatabaseServiceTest {
             assertThat(s.error()).contains("boom");
             assertThat(s.rows()).isNull();
         });
+    }
+
+    @Test
+    void compensatingQueriesAreLabelledAfterTheirStep() {
+        Compensation.run("enrolCourse", () -> service.run("db.students.updateOne(...)", () -> List.of()));
+        service.run("MATCH (n) RETURN n", () -> List.of());
+
+        assertThat(logged).extracting(QuerySpan::operation).containsExactly("compensate:enrolCourse", "test");
     }
 
     private static class FakeService extends DatabaseService {

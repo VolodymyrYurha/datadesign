@@ -1,101 +1,225 @@
-import { useEffect, useState } from 'react'
-import { apiGet } from '../api/client'
-import type { Professor } from '../api/types'
-import { DbBadge } from '../components/DbBadge'
+import { useState } from 'react'
+import type { Page, Professor } from '../api/types'
+import { PositionBadge, SeniorityScale } from '../components/PositionBadge'
+import { roleTone } from '../format'
+import { useApi, useDebounced } from '../hooks/useApi'
+import { usePersistentState } from '../hooks/usePersistentState'
+import { Link, navigate, useLocation, withQueryParam } from '../router'
+import { entityPath, fullId, shortId } from '../routes'
+import {
+  Alert,
+  Badge,
+  DataTable,
+  DbBadge,
+  ALL_ROWS,
+  DEFAULT_PAGE_SIZE,
+  EntityPage,
+  FactGrid,
+  InfoHint,
+  Modal,
+  PageHeader,
+  Pagination,
+  SearchInput,
+  Section,
+  type Column,
+  type SortState,
+} from '../ui'
 
 /**
- * Example feature: professors read from MongoDB through the backend.
- * GET /api/professors?q=...  ->  ProfessorController -> ProfessorService -> ProfessorRepository
- * (MongoProfessorRepository) -> MongoService. The raw Mongo query shows up in the inspector on the right.
+ * Reference feature: copy this page for courses, students, programs.
+ * Pattern: PageHeader (title + SearchInput on one row) -> full-height DataTable with a Pagination footer -> click a row -> details Modal.
+ * The open modal is in the URL (?open=<id>), and its "Open as page" button goes to /professors/<id> (ProfessorPage below).
+ * All reads go through useApi, so the query inspector shows every Mongo query.
+ * Click a header to sort (server-side, so it works across pages). size=0 is "All".
+ * GET /api/professors?q=...&page=1&size=20&sort=name&order=asc  ->  Page<Professor>  ->  ProfessorController -> ProfessorService -> MongoProfessorRepository.
  */
+
+/** "Marco Brambilla": first name, then last name, no comma. */
+const fullName = (p: Professor) => `${p.firstName} ${p.lastName}`.trim()
+
+const DEFAULT_SORT: SortState = { key: 'name', dir: 'asc' }
+
+const columns: Column<Professor>[] = [
+  { header: 'Name', sortKey: 'name', cell: (p) => <span className="font-medium">{fullName(p)}</span> },
+  {
+    header: 'Position',
+    sortKey: 'position',
+    cell: (p) => <PositionBadge position={p.position} />,
+  },
+  { header: 'Courses', sortKey: 'courses', align: 'right', cell: (p) => p.courses.length },
+]
+
 export function ProfessorsPage() {
   const [query, setQuery] = useState('')
-  const [professors, setProfessors] = useState<Professor[] | null>(null)
-  const [selected, setSelected] = useState<Professor | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [page, setPage] = useState(1)
+  const [size, setSize] = usePersistentState('professors.pageSize', DEFAULT_PAGE_SIZE)
+  const [sort, setSort] = usePersistentState<SortState>('professors.sort', DEFAULT_SORT)
+  const openShort = useLocation().query.get('open')
+  const selectedId = openShort ? fullId('professors', openShort) : null
 
-  // Debounced search: one request 300 ms after the user stops typing.
-  useEffect(() => {
-    const timer = setTimeout(async () => {
-      const q = query.trim()
-      const res = await apiGet<Professor[]>(`/api/professors${q ? `?q=${encodeURIComponent(q)}` : ''}`)
-      setProfessors(res.data)
-      setError(res.data ? null : (res.error?.message ?? 'Unknown error'))
-    }, 300)
-    return () => clearTimeout(timer)
-  }, [query])
+  const q = useDebounced(query.trim())
+  const params = new URLSearchParams({ page: String(page), size: String(size), sort: sort.key, order: sort.dir })
+  if (q) params.set('q', q)
+  const list = useApi<Page<Professor>>(`/api/professors?${params}`)
+  const result = list.data
 
-  async function open(id: string) {
-    const res = await apiGet<Professor>(`/api/professors/${encodeURIComponent(id)}`)
-    setSelected(res.data)
+  // A new search or page size starts again from page 1.
+  const search = (value: string) => {
+    setQuery(value)
+    setPage(1)
+  }
+  const goTo = (value: number) => {
+    setPage(value)
+    document.querySelector('main')?.scrollTo({ top: 0 })
+  }
+  const changeSize = (value: number) => {
+    setSize(value)
+    setPage(1)
+  }
+  const changeSort = (value: SortState) => {
+    setSort(value)
+    setPage(1)
   }
 
   return (
-    <section>
-      <div className="flex items-center gap-3">
-        <h1 className="text-2xl font-semibold">Professors</h1>
-        <DbBadge db="mongodb" />
-        <span className="text-sm text-slate-500">{professors ? `${professors.length} found` : 'Loading…'}</span>
-      </div>
-
-      <input
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search by first or last name"
-        className="mt-4 w-full max-w-sm rounded-md border border-slate-300 px-3 py-1.5 text-sm focus:border-slate-500 focus:outline-none"
+    <section className="flex h-full flex-col gap-4">
+      <PageHeader
+        title="Professors"
+        meta={
+          <>
+            <DbBadge db="mongodb" />
+            <span>{result ? `${result.total} found` : 'Loading…'}</span>
+            <InfoHint title="Position colors">
+              Positions are colored by seniority, from cold to hot. Sorting by Position follows the same ladder.
+              <span className="mt-2 block">
+                <SeniorityScale />
+              </span>
+            </InfoHint>
+          </>
+        }
+        actions={
+          <div className="w-full max-w-80 min-w-48">
+            <SearchInput value={query} onChange={search} placeholder="Search by first or last name" />
+          </div>
+        }
       />
 
-      {error && <p className="mt-4 rounded-md bg-rose-50 p-3 text-sm text-rose-800">Backend error: {error}</p>}
+      {list.error && <Alert tone="danger">Backend error: {list.error}</Alert>}
 
-      <div className="mt-4 grid gap-6 lg:grid-cols-[1fr_320px]">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b border-slate-200 text-xs uppercase text-slate-500">
-            <tr>
-              <th className="py-2 font-medium">Name</th>
-              <th className="py-2 font-medium">Position</th>
-              <th className="py-2 text-right font-medium">Courses</th>
-            </tr>
-          </thead>
-          <tbody>
-            {professors?.map((p) => (
-              <tr
-                key={p.id}
-                onClick={() => open(p.id)}
-                className={`cursor-pointer border-b border-slate-100 hover:bg-slate-50 ${selected?.id === p.id ? 'bg-slate-100' : ''}`}
-              >
-                <td className="py-2 font-medium">{p.lastName}, {p.firstName}</td>
-                <td className="max-w-xs truncate py-2 text-slate-600" title={p.position ?? ''}>{p.position || '-'}</td>
-                <td className="py-2 text-right tabular-nums text-slate-600">{p.courses.length}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <DataTable
+        columns={columns}
+        rows={list.error ? [] : (result?.items ?? null)}
+        rowKey={(p) => p.id}
+        selectedKey={selectedId}
+        onRowClick={(p) => navigate(withQueryParam('open', shortId('professors', p.id)))}
+        empty="No professors match this search"
+        fill
+        fitRows={size === ALL_ROWS ? DEFAULT_PAGE_SIZE : Math.min(size, DEFAULT_PAGE_SIZE)}
+        sort={sort}
+        onSortChange={changeSort}
+        footer={
+          result && result.total > 0 ? (
+            <Pagination
+              page={result.page}
+              size={result.size}
+              total={result.total}
+              totalPages={result.totalPages}
+              onPageChange={goTo}
+              onSizeChange={changeSize}
+            />
+          ) : undefined
+        }
+      />
 
-        <aside className="h-fit rounded-lg border border-slate-200 p-4 text-sm lg:sticky lg:top-0">
-          {selected ? (
-            <>
-              <h2 className="text-lg font-semibold">{selected.firstName} {selected.lastName}</h2>
-              <p className="text-slate-600">{selected.position || 'No position listed'}</p>
-              {selected.profileUrl && (
-                <a href={selected.profileUrl} target="_blank" rel="noreferrer" className="text-sky-700 hover:underline">
-                  USI profile
-                </a>
-              )}
-              <h3 className="mt-4 text-xs font-medium uppercase text-slate-500">Teaches</h3>
-              <ul className="mt-1 space-y-1">
-                {selected.courses.map((c) => (
-                  <li key={c.courseId} className="flex justify-between gap-2">
-                    <span>{c.title}</span>
-                    <span className="text-xs text-slate-500">{c.role}</span>
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : (
-            <p className="text-slate-500">Select a professor to see their courses.</p>
-          )}
-        </aside>
-      </div>
+      <ProfessorModal id={selectedId} />
     </section>
+  )
+}
+
+/** Loads GET /api/professors/{id}; returns null until the data for this id has arrived. */
+function useProfessor(id: string | null) {
+  const details = useApi<Professor>(id ? `/api/professors/${encodeURIComponent(id).replace("%3A", ":")}` : null)
+  return { data: details.data && details.data.id === id ? details.data : null, error: details.error }
+}
+
+/** Peek view over the list. Close = remove ?open from the URL; expand = go to the professor page. */
+function ProfessorModal({ id }: { id: string | null }) {
+  const { data: p, error } = useProfessor(id)
+  return (
+    <Modal
+      open={id != null}
+      size="lg"
+      onClose={() => navigate(withQueryParam('open', null))}
+      onExpand={id ? () => navigate(entityPath('professors', id)) : undefined}
+      title={p ? fullName(p) : 'Loading…'}
+      subtitle={p?.position || (p ? 'No position listed' : undefined)}
+      badge={<DbBadge db="mongodb" />}
+    >
+      {error && <Alert tone="danger">Backend error: {error}</Alert>}
+      {p && <ProfessorBody p={p} />}
+    </Modal>
+  )
+}
+
+/** /professors/{id}: the same content as the modal, as a page of its own. */
+export function ProfessorPage({ id }: { id: string }) {
+  const { data: p, error } = useProfessor(fullId('professors', id))
+  return (
+    <EntityPage
+      back={{ to: '/professors', label: 'Professors' }}
+      title={p ? fullName(p) : error ? 'Professor not found' : 'Loading…'}
+      subtitle={p?.position || (p ? 'No position listed' : undefined)}
+      badge={<DbBadge db="mongodb" />}
+    >
+      {error && <Alert tone="danger">Backend error: {error}</Alert>}
+      {p && <ProfessorBody p={p} />}
+    </EntityPage>
+  )
+}
+
+/** Everything we know about one professor. Each course links to its course page. */
+function ProfessorBody({ p }: { p: Professor }) {
+  return (
+    <>
+      <Section title="Details">
+        <FactGrid
+          items={[
+            ['First name', p.firstName],
+            ['Last name', p.lastName],
+            ['Position', <PositionBadge position={p.position} />],
+            ['Courses', p.courses.length],
+            ['Professor ID', <span className="font-mono text-xs">{p.id}</span>],
+            [
+              'Link',
+              p.profileUrl ? (
+                <a href={p.profileUrl} target="_blank" rel="noreferrer" className="font-medium text-brand-700 hover:underline">
+                  USI profile ↗
+                </a>
+              ) : (
+                '-'
+              ),
+            ],
+          ]}
+        />
+      </Section>
+
+      <Section title={`Teaches (${p.courses.length})`}>
+        {p.courses.length === 0 ? (
+          <span className="text-muted">No courses this year</span>
+        ) : (
+          <ul className="divide-y divide-line rounded-control border border-line">
+            {p.courses.map((c) => (
+              <li key={c.courseId} className="flex items-center gap-3 px-3 py-2">
+                <Link to={entityPath('courses', c.courseId)} className="flex-1 hover:text-brand-700 hover:underline">
+                  {c.title}
+                </Link>
+                <span className="font-mono text-xs text-muted">{c.courseId}</span>
+                <Badge tone={roleTone(c.role)}>{c.role}</Badge>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+    </>
   )
 }

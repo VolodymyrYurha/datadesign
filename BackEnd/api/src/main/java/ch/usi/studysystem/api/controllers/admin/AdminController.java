@@ -18,8 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/admin")
 @Tag(name = "Admin", description = "Write/edit endpoints. Need a login token (POST /api/auth/login) or X-Admin-Key.")
-@SecurityRequirement(name = OpenApiConfig.BEARER_SCHEME)
-@SecurityRequirement(name = OpenApiConfig.ADMIN_KEY_SCHEME)
+@SecurityRequirement(name = OpenApiConfig.OAUTH_SCHEME)
 public class AdminController {
 
     @GetMapping("/whoami")

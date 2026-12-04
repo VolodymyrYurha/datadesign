@@ -69,6 +69,22 @@ public class ElasticQueryLogSink implements TraceSink {
                         log.warn("query-logs queue full, dropped {} trace(s) so far", dropped.get());
                     }
                 });
+        executor.execute(this::ensureBodyMappings);
+    }
+
+    /**
+     * Adds the body fields to a data stream that was created before they existed (the index template only applies to
+     * new streams). Harmless when they are already there; failures are ignored, e.g. while Elasticsearch is still starting.
+     */
+    void ensureBodyMappings() {
+        try {
+            Request req = new Request("PUT", "/" + LOGS_STREAM + "/_mapping");
+            req.setJsonEntity("{\"properties\":{\"request\":{\"properties\":{\"body\":{\"type\":\"text\"}}},"
+                    + "\"response\":{\"properties\":{\"body\":{\"type\":\"text\"}}}}}");
+            rest.performRequest(req);
+        } catch (Exception e) {
+            log.debug("Could not update the {} mapping: {}", LOGS_STREAM, e.toString());
+        }
     }
 
     @Override
