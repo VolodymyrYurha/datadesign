@@ -1,9 +1,11 @@
 package ch.usi.studysystem.api.config;
 
-import ch.usi.studysystem.api.security.AdminApiKeyFilter;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.security.OAuthFlow;
+import io.swagger.v3.oas.models.security.OAuthFlows;
+import io.swagger.v3.oas.models.security.Scopes;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -12,8 +14,8 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class OpenApiConfig {
 
-    public static final String ADMIN_KEY_SCHEME = "adminKey";
-    public static final String BEARER_SCHEME = "bearer";
+    /** OAuth2 password flow: Scalar logs in by itself (POST /api/auth/token) and sends the token for you. */
+    public static final String OAUTH_SCHEME = "oauth";
 
     @Bean
     OpenAPI studySystemOpenApi() {
@@ -22,18 +24,15 @@ public class OpenApiConfig {
                         .title("USI Study System API")
                         .version("0.1.0")
                         .description("Polyglot backend over Neo4j, MongoDB and Elasticsearch. "
-                                + "Read endpoints are public. Endpoints under /api/admin need a login token: "
-                                + "call POST /api/auth/login (default admin / admin), then paste the token "
-                                + "under Authentication > bearer. Scripts can send " + AdminApiKeyFilter.HEADER
-                                + " instead when ADMIN_API_KEY is set."))
+                                + "Read endpoints are public. Endpoints under /api/admin need a login token: under "
+                                + "Authentication pick oauth, enter admin / admin and click Authorize; Scalar "
+                                + "fetches the token and sends it on every call."))
                 .components(new Components()
-                        .addSecuritySchemes(BEARER_SCHEME, new SecurityScheme()
-                                .type(SecurityScheme.Type.HTTP)
-                                .scheme("bearer")
-                                .bearerFormat("JWT"))
-                        .addSecuritySchemes(ADMIN_KEY_SCHEME, new SecurityScheme()
-                                .type(SecurityScheme.Type.APIKEY)
-                                .in(SecurityScheme.In.HEADER)
-                                .name(AdminApiKeyFilter.HEADER)));
+                        .addSecuritySchemes(OAUTH_SCHEME, new SecurityScheme()
+                                .type(SecurityScheme.Type.OAUTH2)
+                                .description("Log in with the admin user (default admin / admin)")
+                                .flows(new OAuthFlows().password(new OAuthFlow()
+                                        .tokenUrl("/api/auth/token")
+                                        .scopes(new Scopes())))));
     }
 }

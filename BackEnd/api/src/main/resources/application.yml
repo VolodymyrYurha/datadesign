@@ -54,6 +54,8 @@ management:
 springdoc:
   api-docs:
     path: /v3/api-docs
+  # Paths in alphabetical order, so Scalar lists a resource's endpoints together (create, read, sub-resources).
+  writer-with-order-by-keys: true
 
 scalar:
   path: /scalar
