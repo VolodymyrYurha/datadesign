@@ -39,6 +39,8 @@ app:
     # Write every request to the query-logs / query-spans data streams (Kibana).
     enabled: ${QUERY_LOGS_ENABLED:true}
     queue-size: 2000
+    # Request and response bodies are stored cut at this many bytes (0 = do not store bodies).
+    max-body-bytes: ${QUERY_LOGS_MAX_BODY_BYTES:16384}
 
 management:
   endpoints:

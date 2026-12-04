@@ -46,6 +46,8 @@ backing indices roll over automatically. Data streams only accept `create` opera
 | `http.route` | keyword | **new** | Route template, e.g. `/api/courses/{id}`, so requests group by endpoint |
 | `http.status` | short | RequestTrace.status | |
 | `http.query` | keyword | **new** | Query string, if any |
+| `request.body` | text | **new** | JSON request body, cut at 16 KB (`app.query-logs.max-body-bytes`); login bodies are never stored. Full-text searchable |
+| `response.body` | text | **new** | JSON response body, same cut and search. The `/api/logs` responses are skipped so the log does not store itself |
 | `durationMs` | long | RequestTrace.durationMs | Whole request |
 | `outcome` | keyword | derived | `success` (status < 400), `client_error`, `server_error` |
 | `error.message` | text + `.keyword` | **new** | Exception message for failed requests |

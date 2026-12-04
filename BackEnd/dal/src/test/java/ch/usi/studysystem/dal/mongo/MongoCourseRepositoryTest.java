@@ -42,6 +42,12 @@ class MongoCourseRepositoryTest {
     }
 
     @Test
+    void severalProgramsMatchAnyOfThem() {
+        String p = pipelineFor(new CourseFilter(null, false, null, "program:54, program:55"), SortRequest.defaults());
+        assertThat(p).contains("\"programs.programId\": { \"$in\": [ \"program:54\", \"program:55\" ] }");
+    }
+
+    @Test
     void mapsDocumentWithJoinedProgramLevel() {
         when(mongo.aggregate(eq("courses"), anyString())).thenReturn(List.of(DOC));
 

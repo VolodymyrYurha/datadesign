@@ -6,6 +6,7 @@ import { ProfessorPage, ProfessorsPage } from "./pages/ProfessorsPage";
 import { ProgramPage, ProgramsPage } from "./pages/ProgramsPage";
 import { StudentPage, StudentsPage } from "./pages/StudentsPage";
 import { GraphPage } from "./pages/GraphPage";
+import { LogPage, LogsPage } from "./pages/LogsPage";
 import { Link, navigate, useLocation } from "./router";
 import { StatusPage } from "./pages/StatusPage";
 import { UiKitPage } from "./pages/UiKitPage";
@@ -13,7 +14,7 @@ import { IconButton, Icons, UsiLogo, cx, type IconName } from "./ui";
 
 interface PageDef {
   label: string;
-  group: "Browse" | "System";
+  group: "Browse" | "Project" | "System";
   icon: IconName;
   component: ComponentType;
   /** Full page of one item, at /<key>/<id> (the "Open as page" target of the details modal). */
@@ -29,12 +30,12 @@ const pages = {
     component: ProfessorsPage,
     detail: ProfessorPage,
   },
-  courses: {
-    label: "Courses",
+  students: {
+    label: "Students",
     group: "Browse",
-    icon: "courses",
-    component: CoursesPage,
-    detail: CoursePage,
+    icon: "students",
+    component: StudentsPage,
+    detail: StudentPage,
   },
   programs: {
     label: "Programs",
@@ -43,18 +44,25 @@ const pages = {
     component: ProgramsPage,
     detail: ProgramPage,
   },
-  students: {
-    label: "Students",
+  courses: {
+    label: "Courses",
     group: "Browse",
-    icon: "students",
-    component: StudentsPage,
-    detail: StudentPage,
+    icon: "courses",
+    component: CoursesPage,
+    detail: CoursePage,
   },
   graph: {
     label: "Graph",
-    group: "Browse",
+    group: "Project",
     icon: "graph",
     component: GraphPage,
+  },
+  logs: {
+    label: "Logs",
+    group: "Project",
+    icon: "logs",
+    component: LogsPage,
+    detail: LogPage,
   },
   status: {
     label: "Status",
@@ -71,7 +79,7 @@ const pages = {
 } satisfies Record<string, PageDef>;
 
 type PageKey = keyof typeof pages;
-const groups = ["Browse", "System"] as const;
+const groups = ["Browse", "Project", "System"] as const;
 const DEFAULT_PAGE: PageKey = "professors";
 const isPageKey = (k: string | undefined): k is PageKey =>
   k != null && k in pages;
@@ -188,32 +196,26 @@ export default function App() {
 
         <div
           className={cx(
-            "flex items-center gap-2 border-t border-line py-2 text-xs text-muted",
-            navFolded ? "flex-col" : "pr-2 pl-3",
+            "flex items-center gap-1 border-t border-line py-2 text-xs text-muted",
+            navFolded ? "flex-col" : "px-2",
           )}
         >
-          {navFolded ? (
-            <a
-              href={docsUrl}
-              target="_blank"
-              rel="noreferrer"
-              title="API docs"
-              className="grid size-8 place-items-center rounded-control hover:bg-brand-50 hover:text-brand-700"
-            >
-              <Icons.external />
-            </a>
-          ) : (
-            <span className="flex-1 truncate">
-              <a
-                href={docsUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="hover:text-brand-700"
-              >
-                API docs ↗
-              </a>
-            </span>
-          )}
+          <a
+            href={docsUrl}
+            target="_blank"
+            rel="noreferrer"
+            title="API docs"
+            aria-label="API docs"
+            className={cx(
+              "flex items-center rounded-control text-sm text-slate-600 transition-colors hover:bg-slate-50 hover:text-ink",
+              navFolded
+                ? "size-8 justify-center"
+                : "min-w-0 flex-1 gap-2.5 px-2 py-1.5",
+            )}
+          >
+            <Icons.external className="size-[18px] shrink-0 text-muted" />
+            {!navFolded && <span className="truncate">API docs</span>}
+          </a>
           <IconButton
             icon={navFolded ? "foldRight" : "foldLeft"}
             label={navFolded ? "Expand sidebar" : "Collapse sidebar"}

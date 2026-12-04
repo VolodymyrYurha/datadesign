@@ -7,7 +7,7 @@ package ch.usi.studysystem.domain.course;
  * @param fullText   false: {@code q} must appear in the title (regex). true: MongoDB {@code $text} search over
  *                   title, description and objectives (whole words, stemmed, e.g. "network" finds "networks")
  * @param semester   {@code fall} or {@code spring}
- * @param programId  only courses included in this program, e.g. {@code program:54}
+ * @param programId  only courses included in this program, e.g. {@code program:54}, or in any of several ids separated by commas
  */
 public record CourseFilter(String q, boolean fullText, String semester, String programId) {
 

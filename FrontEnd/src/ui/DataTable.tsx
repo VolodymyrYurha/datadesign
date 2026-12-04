@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Spinner } from './Button'
 import { EmptyState } from './Alert'
 import { cx } from './cx'
@@ -40,6 +40,11 @@ interface DataTableProps<T> {
   /** Current sort; headers of columns with a `sortKey` toggle it (asc, then desc). */
   sort?: SortState
   onSortChange?: (sort: SortState) => void
+  /**
+   * Lazy loading, use with `fill`: called when the rows are scrolled to the end (or do not fill the table yet).
+   * Pass undefined while loading or when everything is loaded, so it is called once per page.
+   */
+  onEndReached?: () => void
 }
 
 /**
@@ -66,7 +71,16 @@ export function DataTable<T>({
   fitRows,
   sort,
   onSortChange,
+  onEndReached,
 }: DataTableProps<T>) {
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const checkEnd = () => {
+    const el = scrollRef.current
+    if (onEndReached && el && el.scrollHeight - el.scrollTop - el.clientHeight < 200) onEndReached()
+  }
+  // Also after every render: when the loaded rows do not fill the table yet, there is nothing to scroll.
+  useEffect(checkEnd) // eslint-disable-line react-hooks/exhaustive-deps
+
   // Re-measure when the rows or the footer appear (the footer only shows once data has loaded).
   const rowHeight = useFittedRowHeight(fill ? fitRows : undefined, `${rows?.length ?? -1}:${footer ? 1 : 0}`)
 
@@ -78,7 +92,7 @@ export function DataTable<T>({
         fill && 'max-h-full min-h-0',
       )}
     >
-      <div className={cx(fill && 'min-h-0 overflow-y-auto')}>
+      <div ref={scrollRef} onScroll={checkEnd} className={cx(fill && 'min-h-0 overflow-y-auto')}>
         <table className="w-full text-left text-sm">
           <thead ref={rowHeight.headRef} className="sticky top-0 z-10 border-b border-line bg-slate-50 text-xs font-medium text-muted">
             <tr>
