@@ -1,0 +1,81 @@
+# Manual deploy to the demo server (Google Cloud VM "usi-demo").
+# Actions tab -> "Deploy to cloud" -> Run workflow -> pick the branch to deploy.
+# Like an Azure DevOps release pipeline with a manual trigger: SSH into the VM, check out the branch,
+# rebuild and restart the docker-compose stack, then check that the site and the API answer.
+#
+# Repository secrets (Settings -> Secrets and variables -> Actions):
+#   DEPLOY_HOST     the VM's static IP, e.g. 34.14.26.198
+#   DEPLOY_USER     the Linux user on the VM that owns ~/datadesign
+#   DEPLOY_SSH_KEY  private key whose public half is in that user's ~/.ssh/authorized_keys
+#
+# Server-only files (not in git, kept across deploys): DataBase-infrastructure/.env,
+# DataBase-infrastructure/docker-compose.prod.yml, DataBase-infrastructure/Caddyfile.
+name: Deploy to cloud
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Branch to deploy
+        required: true
+        default: PHASE-6
+
+# One deploy at a time; a second run waits instead of cancelling a half-finished one.
+concurrency:
+  group: deploy-demo
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy ${{ inputs.branch }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BRANCH: ${{ inputs.branch }}
+      HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+    steps:
+      - name: Check inputs
+        run: |
+          [[ "$BRANCH" =~ ^[A-Za-z0-9._/-]+$ ]] || { echo "Invalid branch name: $BRANCH"; exit 1; }
+          [[ -n "$HOST" && -n "$DEPLOY_USER" ]] || { echo "DEPLOY_HOST / DEPLOY_USER secrets are missing"; exit 1; }
+
+      - name: Set up SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Pull, rebuild and restart on the server
+        run: |
+          ssh -i ~/.ssh/deploy_key "$DEPLOY_USER@$HOST" "BRANCH='$BRANCH' bash -s" <<'EOF'
+          set -euo pipefail
+          cd ~/datadesign
+          git fetch --prune origin "$BRANCH"
+          git checkout -B "$BRANCH" "origin/$BRANCH"
+          echo "Deploying $(git log -1 --format='%h %s')"
+          cd DataBase-infrastructure
+          compose="docker compose -f docker-compose.yml -f docker-compose.prod.yml"
+          $compose up -d --build --remove-orphans
+          $compose ps -a
+          docker image prune -f
+          EOF
+
+      - name: Smoke test
+        run: |
+          url="https://$HOST.sslip.io"
+          for i in $(seq 1 30); do
+            if curl -fsS -o /dev/null "$url/" && curl -fsS -o /dev/null "$url/api/system/health"; then
+              echo "Up: $url"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "Site or API did not answer within 5 minutes: $url"
+          exit 1
