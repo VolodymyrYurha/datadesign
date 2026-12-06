@@ -18,5 +18,13 @@ public interface Neo4jService {
     }
 
     /** Runs a write query (CREATE / MERGE / SET / DELETE) and returns the records it returns. */
-    List<Map<String, Object>> write(String cypher, Map<String, Object> params);
+    default List<Map<String, Object>> write(String cypher, Map<String, Object> params) {
+        return write("write", cypher, params);
+    }
+
+    /**
+     * Same, in one write transaction (retried by the driver on transient errors), with a name for the span,
+     * e.g. {@code mergeTook}.
+     */
+    List<Map<String, Object>> write(String operation, String cypher, Map<String, Object> params);
 }

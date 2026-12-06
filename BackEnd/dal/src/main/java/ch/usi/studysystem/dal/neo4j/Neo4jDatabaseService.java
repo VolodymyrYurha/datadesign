@@ -42,8 +42,8 @@ public class Neo4jDatabaseService extends DatabaseService implements Neo4jServic
     }
 
     @Override
-    public List<Map<String, Object>> write(String cypher, Map<String, Object> params) {
-        return run("write", cypher, params, WRITE);
+    public List<Map<String, Object>> write(String operation, String cypher, Map<String, Object> params) {
+        return run(operation, cypher, params, WRITE);
     }
 
     private List<Map<String, Object>> run(String operation, String cypher, Map<String, Object> params, QueryConfig config) {

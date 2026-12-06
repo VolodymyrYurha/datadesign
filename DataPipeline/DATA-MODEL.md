@@ -35,7 +35,7 @@ Origin: **S** = scraped from search.usi.ch, **G** = generated.
 | Field | Type | Origin | Notes |
 |---|---|---|---|
 | id | string | S | `program:<usi id>`, from `/en/educations/<id>/<slug>` |
-| name | string | S | e.g. "Master of Science in Artificial Intelligence" |
+| name | string | S | without the degree, e.g. "Artificial Intelligence" (from "Master of Science in Artificial Intelligence"). Bachelor and master in Informatics are both "Informatics": tell them apart by `level` |
 | level | `bachelor` / `master` | S | |
 | ects | int | S | 180 or 120 |
 | durationSemesters | int | S | |
@@ -125,7 +125,8 @@ DataPipeline/data/
   sample/       same files, small subset, committed
 ```
 
-Generated records carry `"synthetic": true`.
+Students are not flagged: every student, enrollment and TOOK row is generated. Prerequisites keep their
+`source` (`scraped` / `synthetic`), because there the two kinds are mixed.
 
 ## Possible extensions
 

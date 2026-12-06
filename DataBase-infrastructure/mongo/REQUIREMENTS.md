@@ -34,7 +34,7 @@ few professors and programs.
     { "professorId": "prof:95ecad00cca3b94274998db811a1beda", "name": "Monica Landoni", "role": "director" },
     { "professorId": "prof:c543f5bfc3f21587b8b79dee8ce84a93", "name": "Marc Langheinrich", "role": "director" }
   ],
-  "programs": [ { "programId": "program:54", "name": "Master of Science in Artificial Intelligence", "type": "elective", "studyYear": 1 } ],
+  "programs": [ { "programId": "program:54", "name": "Artificial Intelligence", "type": "elective", "studyYear": 1 } ],
   "prerequisites": []
 }
 ```
