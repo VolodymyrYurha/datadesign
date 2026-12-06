@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /*
- * Design tokens for the USI Study System UI (Figma page "Design system").
+ * Design tokens for the USIverse UI (Figma page "Design system").
  * `static` keeps every variable in the CSS even if unused. Tailwind v4 turns every --color-* / --font-* / --radius-* below into utilities,
  * e.g. --color-brand-600 -> bg-brand-600, text-brand-600, border-brand-600.
  * Change a value here and the whole app follows (like a ResourceDictionary in WPF).
@@ -90,7 +90,17 @@ body {
   overscroll-behavior: none;
 }
 
-* {
+/*
+ * Only real scroll panels get `contain`. On every element (`*`) it also hit overflow:hidden boxes
+ * (cards, truncated cells) whose content is a pixel taller than they are: those count as scroll
+ * containers, so the wheel stopped there and the page did not scroll over a static table.
+ */
+[class*='overflow-auto'],
+[class*='overflow-y-auto'],
+[class*='overflow-x-auto'],
+[class*='overflow-scroll'],
+[class*='overflow-y-scroll'],
+[class*='overflow-x-scroll'] {
   overscroll-behavior: contain;
 }
 

@@ -25,6 +25,7 @@ import {
   EmptyState,
   FactGrid,
   InfoHint,
+  MethodBadge,
   Modal,
   PageHeader,
   Section,
@@ -542,7 +543,7 @@ function WriteSagaCard({ section }: { section: { code: string; ms: number; rows:
   const otherFailures = sum((r) => r.failed)
   const count = (n: number, tone: string) => <span className={cx('tabular-nums', n > 0 ? tone : 'text-muted')}>{num(n)}</span>
   const columns: Column<SparkSagaRow>[] = [
-    { header: 'Method', cell: (r) => <span className="font-mono text-xs font-semibold text-slate-600">{r.method}</span> },
+    { header: 'Method', cell: (r) => <MethodBadge method={r.method} /> },
     { header: 'Endpoint', className: 'w-full', cell: (r) => route(r.route) },
     { header: 'Requests', align: 'right', cell: (r) => num(r.requests) },
     { header: 'Committed', align: 'right', cell: (r) => count(r.committed, 'text-success') },
@@ -591,7 +592,7 @@ function ErrorsCard({ section }: { section: { code: string; ms: number; rows: Sp
   const { rows, sort, setSort } = useSorted(section.rows, { key: 'requests', dir: 'desc' })
   const columns: Column<SparkErrorRow>[] = [
     { header: 'Status', sortKey: 'status', cell: (r) => <Badge tone={statusTone(r.status)}>{r.status}</Badge> },
-    { header: 'Method', cell: (r) => <span className="font-mono text-xs font-semibold text-slate-600">{r.method}</span> },
+    { header: 'Method', cell: (r) => <MethodBadge method={r.method} /> },
     { header: 'Endpoint', sortKey: 'route', className: 'w-full', cell: (r) => <span className={cx(r.route === '/**' && 'text-muted')}>{route(r.route)}</span> },
     {
       header: 'Last exception',
@@ -630,7 +631,7 @@ function ErrorsCard({ section }: { section: { code: string; ms: number; rows: Sp
 function EndpointsCard({ section }: { section: { code: string; ms: number; rows: SparkEndpointRow[] } }) {
   const { rows, sort, setSort } = useSorted(section.rows, { key: 'requests', dir: 'desc' })
   const columns: Column<SparkEndpointRow>[] = [
-    { header: 'Method', cell: (r) => <span className="font-mono text-xs font-semibold text-slate-600">{r.method}</span> },
+    { header: 'Method', cell: (r) => <MethodBadge method={r.method} /> },
     { header: 'Endpoint', sortKey: 'route', className: 'w-full', cell: (r) => <span className={cx(r.route === '/**' && 'text-muted')}>{route(r.route)}</span> },
     { header: 'Requests', sortKey: 'requests', align: 'right', cell: (r) => num(r.requests) },
     { header: 'Avg', sortKey: 'avgMs', align: 'right', className: 'whitespace-nowrap', cell: (r) => ms(r.avgMs) },

@@ -92,8 +92,8 @@ function EctsProgress({ s, wide = false }: { s: Student; wide?: boolean }) {
 const columns: Column<Student>[] = [
   { header: 'Student', sortKey: 'name', cell: (s) => <span className="font-medium whitespace-nowrap">{fullName(s)}</span> },
   { header: 'Level', sortKey: 'level', cell: (s) => <LevelBadge level={s.programLevel} /> },
-  { header: 'Matriculation', sortKey: 'matriculation', cell: (s) => <span className="font-mono text-xs">{s.matriculationNumber ?? '-'}</span> },
   { header: 'Program', sortKey: 'program', cell: (s) => <span className="whitespace-nowrap" title={s.programName ?? undefined}>{shortProgram(s.programName)}</span> },
+  { header: 'Matriculation', sortKey: 'matriculation', cell: (s) => <span className="font-mono text-xs">{s.matriculationNumber ?? '-'}</span> },
   { header: 'Start', sortKey: 'start', align: 'right', cell: (s) => <span className="tabular-nums">{s.startYear ?? '-'}</span> },
   { header: 'Status', cell: (s) => <Badge tone={statusTone(s.programStatus)}>{capitalize(s.programStatus)}</Badge> },
   { header: 'ECTS', sortKey: 'ects', cell: (s) => <EctsProgress s={s} /> },

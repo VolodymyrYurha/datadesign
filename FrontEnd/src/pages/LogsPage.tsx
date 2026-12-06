@@ -13,7 +13,10 @@ import {
   DbBadge,
   EntityPage,
   FactGrid,
+  HTTP_METHODS,
+  Input,
   InfoHint,
+  MethodBadge,
   Modal,
   MultiSelect,
   PageHeader,
@@ -31,7 +34,7 @@ import {
  * Logs: every request the backend handled and the DB calls it made (Neo4j, MongoDB, Elasticsearch), read from the
  * `query-logs` data stream in Elasticsearch. Kibana is the "big" UI over the same data (button top right).
  *
- * GET /api/logs?q=&outcome=&db=&minDuration=&sinceHours=&page=&size=&sort=&order=  ->  Page<RequestLog>
+ * GET /api/logs?q=&method=&outcome=&db=&minDuration=&sinceMinutes=&until=&page=&size=&sort=&order=  ->  Page<RequestLog>
  *     bool/filter + range + nested query (text inside raw DB queries), sorted and paged by Elasticsearch.
  *     The table loads lazily: the next page is fetched when the end of the table scrolls into view.
  * GET /api/logs/stats?<same filters>  ->  LogStats: count, p95 (percentiles agg), error rate (filter agg),
@@ -59,37 +62,30 @@ const DB_OPTIONS = [
   { value: 'mongodb', label: 'MongoDB' },
   { value: 'elasticsearch', label: 'Elastic' },
 ]
+const METHOD_OPTIONS = HTTP_METHODS.map((m) => ({ value: m, label: m }))
 const DURATION_OPTIONS = [
   { value: '', label: '≥ 0 ms' },
   { value: '50', label: '≥ 50 ms' },
   { value: '100', label: '≥ 100 ms' },
   { value: '500', label: '≥ 500 ms' },
 ]
-const RANGE_OPTIONS = [
-  { value: '1', label: 'Last hour' },
-  { value: '24', label: 'Last 24 hours' },
-  { value: '168', label: 'Last 7 days' },
-  { value: '720', label: 'Last 30 days' },
-  { value: '', label: 'All time' },
+/** "Last N <unit>": a number plus a unit, or all time. Sent to the API as sinceMinutes. */
+type RangeUnit = 'minutes' | 'hours' | 'days' | 'all'
+interface TimeRange {
+  amount: number
+  unit: RangeUnit
+}
+const UNIT_MINUTES: Record<Exclude<RangeUnit, 'all'>, number> = { minutes: 1, hours: 60, days: 24 * 60 }
+const UNIT_OPTIONS = [
+  { value: 'minutes', label: 'minutes' },
+  { value: 'hours', label: 'hours' },
+  { value: 'days', label: 'days' },
+  { value: 'all', label: 'All time' },
 ]
-
-/** Swagger/Scalar-style method colors. */
-const METHOD_STYLES: Record<string, string> = {
-  GET: 'bg-sky-100 text-sky-700',
-  POST: 'bg-emerald-100 text-emerald-700',
-  PUT: 'bg-amber-100 text-amber-700',
-  PATCH: 'bg-violet-100 text-violet-700',
-  DELETE: 'bg-rose-100 text-rose-700',
-}
-
-function MethodBadge({ method }: { method: string | null }) {
-  const m = method ?? '-'
-  return (
-    <span className={cx('inline-flex rounded-md px-2 py-0.5 font-mono text-xs font-semibold', METHOD_STYLES[m] ?? 'bg-slate-100 text-slate-700')}>
-      {m}
-    </span>
-  )
-}
+const DEFAULT_RANGE: TimeRange = { amount: 24, unit: 'hours' }
+/** null = all time (no restriction). */
+const rangeMinutes = (r: TimeRange): number | null =>
+  r.unit === 'all' ? null : Math.max(1, Math.round(r.amount || 1)) * UNIT_MINUTES[r.unit]
 
 const statusTone = (status: number): Tone => (status >= 500 ? 'danger' : status >= 400 ? 'warning' : 'success')
 /** "/api/courses/{id}" -> "/courses/{id}": every endpoint starts with /api, so it is left out of the display. */
@@ -108,8 +104,11 @@ export function LogsPage() {
   const [query, setQuery] = useState('')
   const [outcomes, setOutcomes] = useState<string[]>([])
   const [dbs, setDbs] = useState<string[]>([])
+  const [methods, setMethods] = useState<string[]>([])
   const [minDuration, setMinDuration] = useState('')
-  const [since, setSince] = usePersistentState('logs.since', '24')
+  const [range, setRange] = usePersistentState<TimeRange>('logs.range', DEFAULT_RANGE)
+  // Typing "120" should not send three requests (1, 12, 120).
+  const sinceMinutes = useDebounced(rangeMinutes(range))
   const [page, setPage] = useState(1)
   const [sort, setSort] = usePersistentState<SortState>('logs.sort', DEFAULT_SORT)
   const openId = useLocation().query.get('open')
@@ -119,8 +118,9 @@ export function LogsPage() {
   if (q) filters.set('q', q)
   if (outcomes.length) filters.set('outcome', outcomes.join(','))
   if (dbs.length) filters.set('db', dbs.join(','))
+  if (methods.length) filters.set('method', methods.join(','))
   if (minDuration) filters.set('minDuration', minDuration)
-  if (since) filters.set('sinceHours', since)
+  if (sinceMinutes != null) filters.set('sinceMinutes', String(sinceMinutes))
   const listParams = new URLSearchParams(filters)
   listParams.set('size', String(BATCH))
   listParams.set('sort', sort.key)
@@ -137,19 +137,23 @@ export function LogsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const busy = useRef(true)
+  // The list is a snapshot: page 1 fixes "until" and every later page asks for the same moment. Without it each new
+  // request (including this page's own reads) pushed the rows down, so later pages came back as duplicates.
+  const until = useRef('')
   const currentKey = useRef(listKey)
   currentKey.current = listKey
   useEffect(() => {
     busy.current = true
     setLoading(true)
-    apiGet<Page<RequestLog>>(`/api/logs?${listKey}&page=${page}`)
+    if (page === 1) until.current = new Date().toISOString()
+    apiGet<Page<RequestLog>>(`/api/logs?${listKey}&page=${page}&until=${encodeURIComponent(until.current)}`)
       .then((res) => {
         if (currentKey.current !== listKey) return // the filter changed meanwhile: this answer is stale
         if (res.data == null) return setError(res.error?.message ?? 'Unknown error')
         const items = res.data.items
         setError(null)
         setTotal(res.data.total)
-        // New requests can arrive between two pages and shift them, so drop rows that are already shown.
+        // Safety net (e.g. a browser clock ahead of the server): never show a row twice.
         setRows((prev) => {
           if (page === 1) return items
           const seen = new Set(prev.map((r) => r.traceId))
@@ -176,7 +180,7 @@ export function LogsPage() {
   }
   // Elasticsearch only reaches the first 10,000 hits, so loading stops there; the chart still counts everything.
   const hasMore = !error && rows.length < Math.min(total, MAX_WINDOW)
-  const longRange = since === '' || Number(since) > 24
+  const longRange = sinceMinutes == null || sinceMinutes > 24 * 60
   const columns = logColumns(longRange)
 
   return (
@@ -201,14 +205,16 @@ export function LogsPage() {
         }
       />
 
-      <div className="flex items-center gap-2">
-        <div className="min-w-0 flex-1">
-          <SearchInput value={query} onChange={filtered(setQuery)} placeholder="Trace id, route or query text" />
+      {/* Always one row: the search box gives up its width first. */}
+      <div className="flex items-center gap-1.5">
+        <div className="min-w-28 flex-1">
+          <SearchInput value={query} onChange={filtered(setQuery)} placeholder="Trace id, route, query" />
         </div>
-        <MultiSelect label="Status" values={outcomes} options={OUTCOME_OPTIONS} onChange={filtered(setOutcomes)} className="w-44 shrink-0" />
-        <MultiSelect label="DB" values={dbs} options={DB_OPTIONS} onChange={filtered(setDbs)} className="w-44 shrink-0" />
-        <Select label="Duration" value={minDuration} options={DURATION_OPTIONS} onChange={filtered(setMinDuration)} className="w-40 shrink-0" />
-        <Select value={since} options={RANGE_OPTIONS} onChange={filtered(setSince)} className="w-36 shrink-0" />
+        <MultiSelect label="Method" values={methods} options={METHOD_OPTIONS} onChange={filtered(setMethods)} className="w-32 shrink-0" />
+        <MultiSelect label="Status" values={outcomes} options={OUTCOME_OPTIONS} onChange={filtered(setOutcomes)} className="w-[124px] shrink-0" />
+        <MultiSelect label="DB" values={dbs} options={DB_OPTIONS} onChange={filtered(setDbs)} className="w-28 shrink-0" />
+        <Select value={minDuration} options={DURATION_OPTIONS} onChange={filtered(setMinDuration)} className="w-[104px] shrink-0" />
+        <RangePicker value={range} onChange={filtered(setRange)} />
       </div>
 
       {(error || stats.error) && <Alert tone="danger">Backend error: {error ?? stats.error}</Alert>}
@@ -241,6 +247,32 @@ export function LogsPage() {
 
       <LogModal id={openId} />
     </section>
+  )
+}
+
+/** Time range as two fields: a number and a unit, e.g. [24] [hours ▾] = the last 24 hours. */
+function RangePicker({ value, onChange }: { value: TimeRange; onChange: (r: TimeRange) => void }) {
+  const all = value.unit === 'all'
+  return (
+    <>
+      {!all && (
+        <Input
+          type="number"
+          min={1}
+          aria-label="Time range: how many"
+          title="The last N minutes, hours or days"
+          value={value.amount || ''}
+          onChange={(e) => onChange({ ...value, amount: Number(e.target.value) })}
+          className="!w-16 shrink-0 [appearance:textfield] text-right font-medium tabular-nums [&::-webkit-inner-spin-button]:appearance-none"
+        />
+      )}
+      <Select
+        value={value.unit}
+        options={UNIT_OPTIONS}
+        onChange={(unit) => onChange({ ...value, unit: unit as RangeUnit })}
+        className="w-[104px] shrink-0"
+      />
+    </>
   )
 }
 

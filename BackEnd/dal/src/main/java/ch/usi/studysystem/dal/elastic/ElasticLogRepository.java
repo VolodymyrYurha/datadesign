@@ -69,15 +69,15 @@ public class ElasticLogRepository implements LogRepository {
         Map<String, Object> errors = Map.of("filter", Map.of("bool", Map.of("must_not", List.of(term("outcome", "success")))));
         Map<String, Object> clientErrors = Map.of("filter", term("outcome", "client_error"));
         Map<String, Object> serverErrors = Map.of("filter", term("outcome", "server_error"));
-        int bucketMinutes = bucketMinutes(filter.sinceHours());
+        int bucketMinutes = bucketMinutes(filter.sinceMinutes());
 
         Map<String, Object> histogram = new LinkedHashMap<>();
         histogram.put("field", "@timestamp");
         histogram.put("fixed_interval", bucketMinutes + "m");
         histogram.put("min_doc_count", 0);
-        if (filter.sinceHours() != null) {
+        if (filter.sinceMinutes() != null) {
             // Empty buckets are kept so the chart covers the whole range, not only the hours that have traffic.
-            histogram.put("extended_bounds", Map.of("min", "now-" + filter.sinceHours() + "h", "max", "now"));
+            histogram.put("extended_bounds", Map.of("min", "now-" + filter.sinceMinutes() + "m", "max", "now"));
         }
 
         Map<String, Object> aggs = new LinkedHashMap<>();
@@ -119,12 +119,13 @@ public class ElasticLogRepository implements LogRepository {
     }
 
     /** Width of one histogram bar, chosen so the chart has roughly 24-30 bars for the chosen range. */
-    static int bucketMinutes(Integer sinceHours) {
-        if (sinceHours == null) return 24 * 60;
-        if (sinceHours <= 1) return 2;
-        if (sinceHours <= 6) return 15;
-        if (sinceHours <= 24) return 60;
-        if (sinceHours <= 24 * 7) return 6 * 60;
+    static int bucketMinutes(Integer sinceMinutes) {
+        if (sinceMinutes == null) return 24 * 60;
+        if (sinceMinutes <= 30) return 1;
+        if (sinceMinutes <= 60) return 2;
+        if (sinceMinutes <= 6 * 60) return 15;
+        if (sinceMinutes <= 24 * 60) return 60;
+        if (sinceMinutes <= 7 * 24 * 60) return 6 * 60;
         return 24 * 60;
     }
 
@@ -132,11 +133,19 @@ public class ElasticLogRepository implements LogRepository {
 
     static Map<String, Object> query(LogFilter f) {
         List<Object> filters = new ArrayList<>();
-        if (f.sinceHours() != null) {
-            filters.add(Map.of("range", Map.of("@timestamp", Map.of("gte", "now-" + f.sinceHours() + "h"))));
+        // With `until` both ends are fixed, so paging through the list sees the same rows (no shifting by new requests).
+        String end = f.until() == null ? "now" : f.until() + "||";
+        if (f.until() != null) {
+            Map<String, Object> range = new java.util.LinkedHashMap<>();
+            range.put("lte", f.until().toString());
+            if (f.sinceMinutes() != null) range.put("gte", end + "-" + f.sinceMinutes() + "m");
+            filters.add(Map.of("range", Map.of("@timestamp", range)));
+        } else if (f.sinceMinutes() != null) {
+            filters.add(Map.of("range", Map.of("@timestamp", Map.of("gte", "now-" + f.sinceMinutes() + "m"))));
         }
         if (f.outcomes() != null && !f.outcomes().isEmpty()) filters.add(Map.of("terms", Map.of("outcome", f.outcomes())));
         if (f.dbs() != null && !f.dbs().isEmpty()) filters.add(Map.of("terms", Map.of("dbs", f.dbs())));
+        if (f.methods() != null && !f.methods().isEmpty()) filters.add(Map.of("terms", Map.of("http.method", f.methods())));
         if (f.minDuration() != null) {
             filters.add(Map.of("range", Map.of("durationMs", Map.of("gte", f.minDuration()))));
         }

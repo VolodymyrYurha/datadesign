@@ -15,11 +15,13 @@ import { IconButton, Icons, UsiLogo, cx, type IconName } from "./ui";
 
 interface PageDef {
   label: string;
-  group: "Browse" | "Project" | "System";
+  group: "Browse" | "Explore" | "System";
   icon: IconName;
   component: ComponentType;
   /** Full page of one item, at /<key>/<id> (the "Open as page" target of the details modal). */
   detail?: ComponentType<{ id: string }>;
+  /** Left out of the sidebar, but its URL still works (e.g. /uikit). */
+  hidden?: boolean;
 }
 
 // Add a new feature page here (one line), see ADDING-A-FEATURE.md. The key is the URL: /professors, /courses/<id>.
@@ -54,25 +56,25 @@ const pages = {
   },
   graph: {
     label: "Graph",
-    group: "Project",
+    group: "Explore",
     icon: "graph",
     component: GraphPage,
   },
   logs: {
     label: "Logs",
-    group: "Project",
+    group: "System",
     icon: "logs",
     component: LogsPage,
     detail: LogPage,
   },
   analytics: {
     label: "Analytics",
-    group: "Project",
+    group: "System",
     icon: "analytics",
     component: AnalyticsPage,
   },
-  status: {
-    label: "Status",
+  health: {
+    label: "Health",
     group: "System",
     icon: "status",
     component: StatusPage,
@@ -82,11 +84,14 @@ const pages = {
     group: "System",
     icon: "uikit",
     component: UiKitPage,
+    hidden: true,
   },
 } satisfies Record<string, PageDef>;
 
 type PageKey = keyof typeof pages;
-const groups = ["Browse", "Project", "System"] as const;
+const groups = ["Browse", "Explore", "System"] as const;
+// Old URLs that moved, so bookmarks keep working.
+const aliases: Record<string, PageKey> = { status: "health" };
 const DEFAULT_PAGE: PageKey = "professors";
 const isPageKey = (k: string | undefined): k is PageKey =>
   k != null && k in pages;
@@ -106,7 +111,9 @@ export default function App() {
   const Detail = detailId ? def.detail : undefined;
   useEffect(() => {
     if (!isPageKey(segments[0]))
-      navigate(`/${DEFAULT_PAGE}`, { replace: true });
+      navigate(`/${aliases[segments[0] ?? ""] ?? DEFAULT_PAGE}`, {
+        replace: true,
+      });
   }, [segments[0]]); // eslint-disable-line react-hooks/exhaustive-deps
   // A new page starts at the top (a modal opening does not change the path, so it keeps the scroll).
   useEffect(() => {
@@ -135,10 +142,10 @@ export default function App() {
             navFolded ? "justify-center" : "px-4",
           )}
         >
-          <UsiLogo className="size-8 text-ink" />
+          <UsiLogo className="size-8" />
           {!navFolded && (
             <span className="truncate text-sm font-semibold">
-              USI Study System
+              USIverse
             </span>
           )}
         </div>
@@ -165,7 +172,10 @@ export default function App() {
                 </div>
               )}
               {(Object.keys(pages) as PageKey[])
-                .filter((k) => pages[k].group === g)
+                .filter(
+                  (k) =>
+                    pages[k].group === g && !(pages[k] as PageDef).hidden,
+                )
                 .map((key) => {
                   const Icon = Icons[pages[key].icon];
                   const active = key === page;

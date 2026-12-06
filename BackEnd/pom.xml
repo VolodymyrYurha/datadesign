@@ -24,7 +24,7 @@
     <artifactId>study-system</artifactId>
     <version>0.1.0-SNAPSHOT</version>
     <packaging>pom</packaging>
-    <name>USI Study System</name>
+    <name>USIverse</name>
 
     <modules>
         <module>domain</module>

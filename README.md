@@ -1,4 +1,4 @@
-# USI Study System
+# USIverse
 
 Course project for Data Design and Modeling (USI, Prof. Brambilla). A study system over USI academic
 data that keeps different data in different NoSQL stores and combines them in one app.

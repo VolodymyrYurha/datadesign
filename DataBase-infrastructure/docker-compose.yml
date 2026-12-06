@@ -1,4 +1,4 @@
-# USI Study System: the whole stack in containers.
+# USIverse: the whole stack in containers.
 #
 #   docker compose up -d --build            # everything below, DBs filled with the scraped data
 #   docker compose up -d seed elastic-init  # only the DBs (filled), when you run BackEnd/FrontEnd from your IDE

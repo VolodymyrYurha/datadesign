@@ -8,6 +8,7 @@ import ch.usi.studysystem.domain.logs.LogRepository;
 import ch.usi.studysystem.domain.logs.LogStats;
 import ch.usi.studysystem.domain.logs.RequestLog;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import org.springframework.stereotype.Service;
@@ -20,9 +21,10 @@ import org.springframework.stereotype.Service;
 public class LogService {
 
     static final int MAX_TEXT_LENGTH = 200;
-    static final int MAX_HOURS = 24 * 365;
+    static final int MAX_MINUTES = 365 * 24 * 60;
     static final Set<String> OUTCOMES = Set.of("success", "client_error", "server_error");
     static final Set<String> DBS = Set.of("neo4j", "mongodb", "elasticsearch");
+    static final Set<String> METHODS = Set.of("GET", "POST", "PUT", "PATCH", "DELETE");
 
     private final LogRepository logs;
 
@@ -61,6 +63,8 @@ public class LogService {
                 only(f.outcomes(), OUTCOMES),
                 only(f.dbs(), DBS),
                 f.minDuration() != null && f.minDuration() > 0 ? f.minDuration() : null,
-                f.sinceHours() != null && f.sinceHours() > 0 ? Math.min(f.sinceHours(), MAX_HOURS) : null);
+                f.sinceMinutes() != null && f.sinceMinutes() > 0 ? Math.min(f.sinceMinutes(), MAX_MINUTES) : null,
+                only(f.methods() == null ? null : f.methods().stream().map(m -> m.toUpperCase(Locale.ROOT)).toList(), METHODS),
+                f.until());
     }
 }
