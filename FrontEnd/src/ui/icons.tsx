@@ -106,6 +106,17 @@ export const Icons = {
       <circle cx="4.5" cy="18" r="1" />
     </Svg>
   ),
+  /** Bar chart with a spark: the Analytics page (Spark results). */
+  analytics: (p: IconProps) => (
+    <Svg {...p}>
+      <path d="M4 20V13" />
+      <path d="M10 20V9" />
+      <path d="M16 20v-5" />
+      <path d="M3 20h18" />
+      <path d="M18 3v4" />
+      <path d="M16 5h4" />
+    </Svg>
+  ),
   uikit: (p: IconProps) => (
     <Svg {...p}>
       <rect x="3" y="3" width="7" height="7" rx="1" />

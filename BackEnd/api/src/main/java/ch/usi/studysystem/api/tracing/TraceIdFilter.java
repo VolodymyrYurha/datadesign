@@ -29,7 +29,8 @@ import org.springframework.web.servlet.HandlerMapping;
  *
  * <p>It also keeps a copy of the JSON request and response body (like request/response logging middleware
  * in ASP.NET Core), cut at {@code app.query-logs.max-body-bytes}. Bodies of the login endpoint are never stored,
- * and the response of {@code /api/logs} is skipped, otherwise the log would store itself.
+ * and the responses of {@code /api/logs} and {@code /api/analytics} are skipped, otherwise the log would store itself
+ * (and the Spark results computed from it).
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
@@ -116,8 +117,14 @@ public class TraceIdFilter extends OncePerRequestFilter {
         return asText(request.getContentAsByteArray(), request.getContentLength());
     }
 
+    /** Pages that show the logs themselves (Logs, Analytics). */
+    private static boolean isLogView(HttpServletRequest raw) {
+        String uri = raw.getRequestURI();
+        return uri.startsWith("/api/logs") || uri.startsWith("/api/analytics");
+    }
+
     private String bodyOf(ContentCachingResponseWrapper response, HttpServletRequest raw) {
-        if (response == null || raw.getRequestURI().startsWith("/api/logs") || isSensitive(raw) || !isJson(response.getContentType())) {
+        if (response == null || isLogView(raw) || isSensitive(raw) || !isJson(response.getContentType())) {
             return null;
         }
         return asText(response.getContentAsByteArray(), response.getContentSize());

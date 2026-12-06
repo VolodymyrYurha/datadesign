@@ -7,6 +7,7 @@ import { ProgramPage, ProgramsPage } from "./pages/ProgramsPage";
 import { StudentPage, StudentsPage } from "./pages/StudentsPage";
 import { GraphPage } from "./pages/GraphPage";
 import { LogPage, LogsPage } from "./pages/LogsPage";
+import { AnalyticsPage } from "./pages/AnalyticsPage";
 import { Link, navigate, useLocation } from "./router";
 import { StatusPage } from "./pages/StatusPage";
 import { UiKitPage } from "./pages/UiKitPage";
@@ -63,6 +64,12 @@ const pages = {
     icon: "logs",
     component: LogsPage,
     detail: LogPage,
+  },
+  analytics: {
+    label: "Analytics",
+    group: "Project",
+    icon: "analytics",
+    component: AnalyticsPage,
   },
   status: {
     label: "Status",

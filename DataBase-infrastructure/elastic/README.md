@@ -6,6 +6,7 @@ Elasticsearch stores the backend's query logs (see [REQUIREMENTS.md](REQUIREMENT
 |---|---|
 | `query-logs-template.json` | Index template for the `query-logs` data stream: one document per HTTP request, DB calls nested in `spans` |
 | `query-spans-template.json` | Index template for the `query-spans` data stream: one flat document per DB call, for Kibana charts |
+| `spark-analytics-template.json` | Index template for `spark-analytics`: one document per Spark job run (results of `DataPipeline/spark`); the sections are stored, not indexed |
 | `ilm-query-logs.json` | ILM policy: roll over at 1 GB or 7 days, delete after 30 days |
 | `kibana/saved-objects.ndjson` | Data views `query-logs*` / `query-spans*` and the "Spans of a trace" saved search |
 | `setup.sh` | PUTs the policy and templates, creates both data streams, imports the Kibana objects. Safe to re-run |

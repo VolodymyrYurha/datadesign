@@ -27,6 +27,7 @@ if [ "${SKIP_ES:-}" != "1" ]; then
   put /_ilm/policy/query-logs-policy ilm-query-logs.json
   put /_index_template/query-logs query-logs-template.json
   put /_index_template/query-spans query-spans-template.json
+  put /_index_template/spark-analytics spark-analytics-template.json
 
   for ds in query-logs query-spans; do
     code=$(curl -s -o /dev/null -w '%{http_code}' "$ES_URL/_data_stream/$ds")
@@ -38,6 +39,16 @@ if [ "${SKIP_ES:-}" != "1" ]; then
       echo ok
     fi
   done
+
+  # Results of the Spark job (DataPipeline/spark): a plain index, created empty so the API can read it before the first run.
+  code=$(curl -s -o /dev/null -w '%{http_code}' "$ES_URL/spark-analytics")
+  if [ "$code" = "200" ]; then
+    echo "index spark-analytics exists"
+  else
+    printf 'PUT /spark-analytics ... '
+    curl -fsS -X PUT "$ES_URL/spark-analytics" >/dev/null
+    echo ok
+  fi
 fi
 
 if [ -n "$KIBANA_URL" ]; then
