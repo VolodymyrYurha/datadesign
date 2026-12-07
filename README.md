@@ -3,6 +3,73 @@
 Course project for Data Design and Modeling (USI, Prof. Brambilla). A study system over USI academic
 data that keeps different data in different NoSQL stores and combines them in one app.
 
+## How to run locally
+
+The whole stack (3 databases, their UIs, Spark, API and frontend) runs in Docker. The databases come up already filled with the real scraped dataset.
+
+### 1. Prerequisites
+
+- Docker Desktop with at least 6 GB of RAM assigned (Settings > Resources)
+- Git
+- Only to develop from the IDE (optional): JDK 21 (`brew install openjdk@21`) and Node 20+
+
+### 2. Configure
+
+```bash
+git clone https://github.com/VolodymyrYurha/datadesign.git
+cd datadesign/DataBase-infrastructure
+cp .env.example .env
+```
+
+The defaults in `.env` work as they are: Neo4j password `usi-study-pass`, admin login `admin` / `admin`, 1 GB heap each for Neo4j and Elasticsearch. Change them in `.env` if you want.
+
+### 3. Start
+
+```bash
+docker compose up -d --build
+```
+
+The first run takes a few minutes (image downloads and the Maven and npm builds). The one-shot services run in this order and then exit:
+
+1. `mongo-init` creates the MongoDB collections, `$jsonSchema` validators and indexes
+2. `seed` loads `DataPipeline/data/canonical` into Neo4j (constraints first) and MongoDB: 913 nodes / 9,300 relationships in Neo4j; 5 programs, 135 courses, 173 professors, 600 students in MongoDB
+3. `elastic-init` creates the ILM policy, index templates and the `query-logs` / `query-spans` data streams
+4. `kibana-init` imports the Kibana data views and saved searches
+
+`api` starts only after these finish. Check progress with `docker compose ps -a` and `docker compose logs -f seed api`.
+
+### 4. Open
+
+| URL | What | Login |
+|---|---|---|
+| http://localhost:5173 | Frontend (query inspector on every page) | none (read-only) |
+| http://localhost:8080/scalar | API docs (Scalar) | admin endpoints: `admin` / `admin` via `POST /api/auth/token` |
+| http://localhost:8080/api/system/health | Pings all three DBs (200 if all up, 503 otherwise) | none |
+| http://localhost:7474 | Neo4j Browser (connect to `bolt://localhost:7687`) | `neo4j` / `usi-study-pass` |
+| http://localhost:8081 | DbGate, MongoDB web UI (`USI MongoDB` connection preconfigured) | none |
+| http://localhost:5601 | Kibana (query logs: Discover > `Query spans (per DB call)`) | none |
+| http://localhost:4040 | Spark UI, only while a Spark run is in progress | none |
+
+DB ports for drivers and desktop tools: Neo4j bolt `7687`, MongoDB `27017` (database `usi`, no auth), Elasticsearch `9200` (no auth).
+
+The `spark` service runs the query-log analytics job at start and then every 15 minutes (`SPARK_INTERVAL_MINUTES`). Trigger a run now with `docker compose exec spark /opt/spark-job/run.sh once`. Details: [`DataPipeline/spark`](DataPipeline/spark/README.md).
+
+### 5. Everyday commands
+
+All from `DataBase-infrastructure/`:
+
+```bash
+docker compose up -d --build api        # rebuild one service after a code change (or web, seed, spark)
+docker compose up -d --build seed       # reload the data after the dataset changes (upserts by id)
+docker compose stop                     # stop, keep the data
+docker compose down                     # remove the containers, keep the data volumes
+docker compose down -v                  # remove everything incl. the DB volumes (next up re-seeds from scratch)
+```
+
+The database structures are documented in [`docs/`](docs/): [Neo4j](docs/neo4j.md), [MongoDB](docs/mongodb.md), [Elasticsearch](docs/elasticsearch.md).
+
+## Project layout
+
 | Folder | What | Stack |
 |---|---|---|
 | `DataBase-infrastructure/` | docker-compose for the whole stack + DB creation scripts | Neo4j 5.26, MongoDB 8.0, Elasticsearch 9.4, Kibana, DbGate |
@@ -11,40 +78,6 @@ data that keeps different data in different NoSQL stores and combines them in on
 | `DataPipeline/` | Scraping, data generation, loaders, Spark | Python 3, PySpark |
 
 Current phase, team workflow and feature scope: [`PHASE-5.md`](PHASE-5.md).
-
-## Prerequisites
-
-- Docker Desktop (give it at least 6 GB of RAM if you also run Kibana)
-- JDK 21 (`brew install openjdk@21`)
-- Node 20+
-
-## Run everything in Docker
-
-```bash
-cd DataBase-infrastructure
-cp .env.example .env
-docker compose up -d --build
-```
-
-| URL | What |
-|---|---|
-| http://localhost:5173 | Frontend (professors, status, query inspector) |
-| http://localhost:8080/scalar | API docs (Scalar) |
-| http://localhost:8080/api/system/health | Pings all three DBs (200 if all up, 503 otherwise) |
-| http://localhost:7474 | Neo4j Browser (user `neo4j`, password `usi-study-pass`) |
-| http://localhost:8081 | DbGate, MongoDB web UI (no login, `USI MongoDB` connection preconfigured) |
-| http://localhost:5601 | Kibana (no login) |
-| http://localhost:4040 | Spark UI, only while a Spark run is in progress (the `spark` service runs every 15 min, see [`DataPipeline/spark`](DataPipeline/spark/README.md)) |
-
-Neo4j and MongoDB come up **filled with the real scraped dataset** (no mocks): the one-shot `mongo-init`
-service creates the collections and validators, then `seed` loads `DataPipeline/data/canonical` into both
-stores (913 nodes / 9,300 relationships in Neo4j; 5 programs, 135 courses, 173 professors, 600 students in
-MongoDB). It upserts by id, so it runs safely on every `up`. After the dataset changes:
-`docker compose up -d --build seed`. Details: [`DataPipeline/loaders/README.md`](DataPipeline/loaders/README.md).
-
-DB ports for drivers and desktop tools: Neo4j bolt `7687`, MongoDB `27017`, Elasticsearch `9200`.
-After a code change, rebuild just that container: `docker compose up -d --build api` (or `web`).
-The whole stack needs about 5-6 GB of RAM in Docker Desktop.
 
 ## Develop from the IDE
 
