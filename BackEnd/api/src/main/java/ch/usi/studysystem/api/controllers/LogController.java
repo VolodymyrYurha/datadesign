@@ -44,8 +44,14 @@ public class LogController {
             @RequestParam(required = false) List<String> db,
             @Parameter(description = "Minimum request duration in ms")
             @RequestParam(required = false) Long minDuration,
-            @Parameter(description = "Only the last N hours")
+            @Parameter(description = "Only the last N minutes (the UI sends minutes, hours or days converted to minutes)")
+            @RequestParam(required = false) Integer sinceMinutes,
+            @Parameter(description = "Only the last N hours (older form of sinceMinutes, used when sinceMinutes is not given)")
             @RequestParam(required = false) Integer sinceHours,
+            @Parameter(description = "One or more HTTP methods: GET, POST, PUT, PATCH, DELETE")
+            @RequestParam(required = false) List<String> method,
+            @Parameter(description = "Only requests up to this ISO instant, e.g. 2026-12-06T16:00:00Z. Send the same value for every page so new requests don't shift the pages.")
+            @RequestParam(required = false) String until,
             @Parameter(description = "1-based page number")
             @RequestParam(defaultValue = "" + PageRequest.DEFAULT_PAGE) int page,
             @Parameter(description = "Items per page (1-100)")
@@ -54,7 +60,7 @@ public class LogController {
             @RequestParam(defaultValue = "time") String sort,
             @Parameter(description = "asc or desc")
             @RequestParam(defaultValue = "desc") String order) {
-        LogFilter filter = new LogFilter(q, outcome, db, minDuration, sinceHours);
+        LogFilter filter = new LogFilter(q, outcome, db, minDuration, minutes(sinceMinutes, sinceHours), method, instant(until));
         return ApiResponse.ok(logs.list(filter, new PageRequest(page, size), SortRequest.of(sort, order)));
     }
 
@@ -67,8 +73,10 @@ public class LogController {
             @RequestParam(required = false) List<String> outcome,
             @RequestParam(required = false) List<String> db,
             @RequestParam(required = false) Long minDuration,
-            @RequestParam(required = false) Integer sinceHours) {
-        return ApiResponse.ok(logs.stats(new LogFilter(q, outcome, db, minDuration, sinceHours)));
+            @RequestParam(required = false) Integer sinceMinutes,
+            @RequestParam(required = false) Integer sinceHours,
+            @RequestParam(required = false) List<String> method) {
+        return ApiResponse.ok(logs.stats(new LogFilter(q, outcome, db, minDuration, minutes(sinceMinutes, sinceHours), method, null)));
     }
 
     @GetMapping("/{traceId}")
@@ -76,5 +84,21 @@ public class LogController {
     public ApiResponse<RequestLog> get(@PathVariable String traceId) {
         return ApiResponse.ok(logs.get(traceId)
                 .orElseThrow(() -> new NotFoundException("No logged request with trace id " + traceId)));
+    }
+
+    /** null when missing or not an ISO instant (then the list simply runs up to now). */
+    private static java.time.Instant instant(String value) {
+        if (value == null || value.isBlank()) return null;
+        try {
+            return java.time.Instant.parse(value.strip());
+        } catch (java.time.format.DateTimeParseException e) {
+            return null;
+        }
+    }
+
+    /** sinceMinutes wins; sinceHours is still accepted so old links keep working. */
+    private static Integer minutes(Integer sinceMinutes, Integer sinceHours) {
+        if (sinceMinutes != null) return sinceMinutes;
+        return sinceHours == null ? null : (int) Math.min((long) sinceHours * 60, Integer.MAX_VALUE);
     }
 }

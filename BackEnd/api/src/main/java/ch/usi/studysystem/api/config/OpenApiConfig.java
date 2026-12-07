@@ -21,7 +21,7 @@ public class OpenApiConfig {
     OpenAPI studySystemOpenApi() {
         return new OpenAPI()
                 .info(new Info()
-                        .title("USI Study System API")
+                        .title("USIverse API")
                         .version("0.1.0")
                         .description("Polyglot backend over Neo4j, MongoDB and Elasticsearch. "
                                 + "Read endpoints are public. Endpoints under /api/admin need a login token: under "

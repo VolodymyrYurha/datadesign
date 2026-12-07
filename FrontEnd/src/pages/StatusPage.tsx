@@ -17,7 +17,7 @@ export function StatusPage() {
   return (
     <section className="space-y-6">
       <PageHeader
-        title="System status"
+        title="System health"
         actions={
           <Button onClick={health.reload} loading={health.loading}>
             Refresh

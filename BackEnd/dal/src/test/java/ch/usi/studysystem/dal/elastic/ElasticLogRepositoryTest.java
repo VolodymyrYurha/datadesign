@@ -76,7 +76,7 @@ class ElasticLogRepositoryTest {
         when(elastic.search(eq("query-logs"), anyString())).thenReturn(searchResponse());
         ArgumentCaptor<String> body = ArgumentCaptor.forClass(String.class);
 
-        repo.search(new LogFilter("a*\"} ], \"script\": \"x", null, null, null, null),
+        repo.search(new LogFilter("a*\"} ], \"script\": \"x", null, null, null, null, null, null),
                 PageRequest.of(1, 20), SortRequest.defaults());
 
         verify(elastic).search(eq("query-logs"), body.capture());
@@ -93,9 +93,9 @@ class ElasticLogRepositoryTest {
 
     @Test
     void filtersBecomeFilterClauses() {
-        Map<String, Object> q = ElasticLogRepository.query(new LogFilter(null, List.of("server_error", "client_error"), List.of("neo4j", "mongodb"), 100L, 24));
+        Map<String, Object> q = ElasticLogRepository.query(new LogFilter(null, List.of("server_error", "client_error"), List.of("neo4j", "mongodb"), 100L, 24 * 60, List.of("POST"), null));
 
-        assertThat(q.toString()).contains("terms", "outcome=[server_error, client_error]", "dbs=[neo4j, mongodb]", "gte=100", "gte=now-24h");
+        assertThat(q.toString()).contains("terms", "outcome=[server_error, client_error]", "dbs=[neo4j, mongodb]", "gte=100", "gte=now-1440m", "http.method=[POST]");
     }
 
     @Test
@@ -127,7 +127,7 @@ class ElasticLogRepositoryTest {
                         "perBucket", Map.of("buckets", List.of(
                                 Map.of("key", 1796223600000L, "doc_count", 90, "client", Map.of("doc_count", 3), "server", Map.of("doc_count", 1)))))));
 
-        LogStats stats = repo.stats(new LogFilter(null, null, null, null, 24));
+        LogStats stats = repo.stats(new LogFilter(null, null, null, null, 24 * 60, null, null));
 
         assertThat(stats.requests()).isEqualTo(200);
         assertThat(stats.errorRate()).isEqualTo(0.02);
@@ -138,5 +138,13 @@ class ElasticLogRepositoryTest {
         assertThat(stats.buckets()).hasSize(1);
         assertThat(stats.buckets().get(0).clientErrors()).isEqualTo(3);
         assertThat(stats.buckets().get(0).serverErrors()).isEqualTo(1);
+    }
+
+    @Test
+    void untilPinsBothEndsOfTheRange() {
+        Map<String, Object> q = ElasticLogRepository.query(
+                new LogFilter(null, null, null, null, 30, null, java.time.Instant.parse("2026-12-06T16:00:00Z")));
+
+        assertThat(q.toString()).contains("lte=2026-12-06T16:00:00Z", "gte=2026-12-06T16:00:00Z||-30m").doesNotContain("now");
     }
 }
